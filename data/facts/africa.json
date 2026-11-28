@@ -457,12 +457,12 @@
  },
  "GHA": {
   "en": [
-   "Ghana was the first sub-Saharan African country to gain independence from colonial rule, in 1957.",
+   "In 1957 Ghana became the first British colony in sub-Saharan Africa to gain independence.",
    "Lake Volta is one of the largest man-made lakes in the world by surface area.",
    "Ghana is among the world's biggest cocoa producers."
   ],
   "ru": [
-   "Гана первой в Африке южнее Сахары получила независимость от колониального правления, в 1957 году.",
+   "В 1957 году Гана первой среди британских колоний в Африке южнее Сахары получила независимость.",
    "Озеро Вольта — одно из крупнейших в мире рукотворных озёр по площади.",
    "Гана — один из крупнейших в мире производителей какао."
   ]
@@ -531,12 +531,12 @@
   "en": [
    "Equatorial Guinea is the only independent African country where Spanish is an official language.",
    "Its territory consists of a mainland region and several islands, including Bioko.",
-   "The capital, Malabo, lies on Bioko, not on the mainland."
+   "The official capital, Ciudad de la Paz, is on the mainland; Malabo, the former capital, is on Bioko."
   ],
   "ru": [
    "Экваториальная Гвинея — единственная независимая африканская страна, где испанский язык официальный.",
    "Её территория состоит из материковой части и нескольких островов, включая Биоко.",
-   "Столица Малабо расположена на острове Биоко, а не на материке."
+   "Официальная столица — Сьюдад-де-ла-Пас на материке; прежняя столица Малабо — на острове Биоко."
   ]
  },
  "EGY": {
@@ -565,7 +565,7 @@
  },
  "CIV": {
   "en": [
-   "Ivory Coast is the world's largest producer of cocoa beans.",
+   "Côte d’Ivoire is the world's largest producer of cocoa beans.",
    "Yamoussoukro, the political capital, holds one of the largest churches in the world, a basilica modelled on St Peter's.",
    "The country's official name is the same in all languages: Côte d'Ivoire."
   ],
@@ -589,12 +589,12 @@
  },
  "COG": {
   "en": [
-   "Brazzaville and Kinshasa are the two closest capital cities in the world, facing each other across the Congo River.",
+   "Brazzaville and Kinshasa face each other across the Congo River and are among the closest capitals of two countries.",
    "Most of the country is covered by rainforest, home to western lowland gorillas.",
    "Odzala-Kokoua National Park is known for forest elephants and gorillas."
   ],
   "ru": [
-   "Браззавиль и Киншаса — две ближайшие друг к другу столицы мира, они стоят на противоположных берегах реки Конго.",
+   "Браззавиль и Киншаса стоят напротив друг друга на берегах реки Конго — это одни из самых близких столиц двух стран.",
    "Большая часть страны покрыта тропическим лесом, где живут западные равнинные гориллы.",
    "Национальный парк Оздала-Кокуа известен лесными слонами и гориллами."
   ]

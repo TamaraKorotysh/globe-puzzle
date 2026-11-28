@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
 import Globe from './Globe';
 import CountryCard from './CountryCard';
@@ -8,10 +8,39 @@ import { STYLES, styleFromUrl } from './globeStyles';
 import { loadFacts } from './data';
 import { useI18n, type Lang } from './i18n';
 import { isMuted, setMuted, sfx } from './puzzle/sounds';
+import { DIFFICULTIES, REGIONS, regionById, spinPiece, type Difficulty, type RegionId } from './puzzle/regions';
+import { bestTime, formatTime, loadProgress, recordClear, type Progress } from './puzzle/progress';
 
 const Puzzle = lazy(() => import('./puzzle/Puzzle'));
 
-interface PuzzleState { round: number; total: number; remaining: Set<string>; hints: number; hintSignal: number }
+interface PuzzleState {
+  round: number;
+  total: number;
+  remaining: Set<string>;
+  covers: Record<string, string[]>;
+  pulse: Set<string>;
+  hints: number;
+  hintSignal: number;
+  region: RegionId;
+  difficulty: Difficulty;
+  startedAt: number;
+  finishedMs: number | null;
+}
+
+const DIFF_NAME = { easy: 'diffEasy', normal: 'diffNormal', hard: 'diffHard' } as const;
+const DIFF_HINT = { easy: 'diffEasyHint', normal: 'diffNormalHint', hard: 'diffHardHint' } as const;
+
+function Timer({ startedAt, frozen }: { startedAt: number; frozen: number | null }) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!startedAt || frozen != null) return;
+    setNow(performance.now());
+    const id = window.setInterval(() => setNow(performance.now()), 250);
+    return () => window.clearInterval(id);
+  }, [startedAt, frozen]);
+  const ms = frozen ?? (startedAt ? Math.max(0, now - startedAt) : 0);
+  return <span>{formatTime(ms)}</span>;
+}
 
 const HINTS_PER_BLOCK = 3;
 
@@ -42,12 +71,30 @@ export default function App() {
   const close = useCallback(() => setSelected(null), []);
 
   const [puzzle, setPuzzle] = useState<PuzzleState | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [draftRegion, setDraftRegion] = useState<RegionId>('europe');
+  const [draftDiff, setDraftDiff] = useState<Difficulty>('normal');
+  const [records, setRecords] = useState<Progress>(loadProgress);
+  const [batch, setBatch] = useState<{ i: number; n: number } | null>(null);
   const [muted, setMutedState] = useState(isMuted);
-  const scatter = () => {
+  const blank = (region: RegionId, difficulty: Difficulty, round: number): PuzzleState => ({
+    round, total: 0, remaining: new Set(), covers: {}, pulse: new Set(),
+    hints: HINTS_PER_BLOCK, hintSignal: 0, region, difficulty, startedAt: 0, finishedMs: null,
+  });
+  const start = (region = draftRegion, difficulty = draftDiff) => {
+    setMenu(false);
     setSelected(null);
-    setPuzzle((p) => ({ round: (p?.round ?? 0) + 1, total: 0, remaining: new Set(), hints: HINTS_PER_BLOCK, hintSignal: 0 }));
+    setBatch(null);
+    setPuzzle((p) => blank(region, region === 'world' ? 'normal' : difficulty, (p?.round ?? 0) + 1));
   };
-  const onInit = useCallback((ids: string[]) => setPuzzle((p) => p && { ...p, total: ids.length, remaining: new Set(ids) }), []);
+  const again = () => {
+    setSelected(null);
+    setPuzzle((p) => (p ? blank(p.region, p.difficulty, p.round + 1) : p));
+  };
+  const onInit = useCallback((info: { ids: string[]; covers: Record<string, string[]>; pulse: string[] }) => setPuzzle((p) => p && ({
+    ...p, total: info.ids.length, remaining: new Set(info.ids), covers: info.covers, pulse: new Set(info.pulse), startedAt: performance.now(),
+  })), []);
+  const onBatch = useCallback((i: number, n: number) => setBatch(i > 0 ? { i, n } : null), []);
   const onPlaced = useCallback((id: string) => setPuzzle((p) => {
     if (!p) return p;
     const remaining = new Set(p.remaining);
@@ -57,6 +104,28 @@ export default function App() {
   }), []);
   const done = puzzle && puzzle.total > 0 && puzzle.remaining.size === 0;
   const useHint = () => setPuzzle((p) => (p && p.hints > 0 ? { ...p, hints: p.hints - 1, hintSignal: p.hintSignal + 1 } : p));
+  const hiddenIds = useMemo(() => {
+    if (!puzzle) return undefined;
+    const s = new Set<string>();
+    for (const id of puzzle.remaining) for (const c of puzzle.covers[id] ?? []) s.add(c);
+    return s;
+  }, [puzzle]);
+  const region = puzzle ? regionById(puzzle.region) : null;
+  const best = puzzle ? bestTime(records, puzzle.region, puzzle.difficulty) : null;
+
+  useEffect(() => {
+    if (!done || !puzzle?.startedAt || puzzle.finishedMs != null) return;
+    const ms = performance.now() - puzzle.startedAt;
+    setRecords(recordClear(puzzle.region, puzzle.difficulty, ms));
+    setPuzzle((p) => (p && p.finishedMs == null ? { ...p, finishedMs: ms } : p));
+  }, [done, puzzle]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
 
   if (compare && fc) return <Compare fc={fc} lang={lang} />;
 
@@ -64,11 +133,13 @@ export default function App() {
     <div className="app">
       {world ? (
         <Globe world={world} style={style} lang={lang} selected={selected} onSelect={setSelected}
-          locked={!!puzzle && !done} hiddenIds={puzzle?.remaining}>
+          locked={!!puzzle && !done} hiddenIds={hiddenIds} pulseIds={puzzle?.pulse}
+          bare={!!puzzle && puzzle.region === 'world' && !done}>
           {puzzle && !done && (
             <Suspense fallback={null}>
-              <Puzzle key={puzzle.round} world={world} style={style} onInit={onInit} onPlaced={onPlaced}
-                lang={lang} hint={puzzle.hintSignal} onInfo={setSelected} />
+              <Puzzle key={puzzle.round} world={world} style={style} region={puzzle.region} difficulty={puzzle.difficulty}
+                onInit={onInit} onPlaced={onPlaced} lang={lang} hint={puzzle.hintSignal} onInfo={setSelected}
+                onBatch={onBatch} />
             </Suspense>
           )}
         </Globe>
@@ -89,18 +160,29 @@ export default function App() {
 
       {world && (
         <div className="hud">
-          {puzzle && puzzle.total > 0 && (
+          {puzzle && puzzle.total > 0 && region && (
             <div className={`counter${done ? ' done' : ''}`}>
-              {done ? t('puzzleDone') : `${t('placed')} ${puzzle.total - puzzle.remaining.size} / ${puzzle.total}`}
+              <div>{done ? region.done[lang] : `${region.name[lang]} · ${puzzle.total - puzzle.remaining.size} / ${puzzle.total}`}</div>
+              <div className="time">
+                <Timer startedAt={puzzle.startedAt} frozen={puzzle.finishedMs} />
+                {puzzle.region === 'world' && batch && !done && <span> · {t('batch')} {batch.i}/{batch.n}</span>}
+                {best != null && <span> · {t('best')} {formatTime(best)}</span>}
+              </div>
               {!done && <div className="bar"><i style={{ width: `${(100 * (puzzle.total - puzzle.remaining.size)) / puzzle.total}%` }} /></div>}
             </div>
           )}
           <div className="hud-buttons">
-            <button className="primary" onClick={scatter}>{puzzle ? t('again') : t('scatter')}</button>
+            <button className="primary" onClick={puzzle ? again : () => { setSelected(null); setMenu(true); }}>{puzzle ? t('again') : t('play')}</button>
             {puzzle && !done && (
               <button onClick={useHint} disabled={puzzle.hints === 0} title={t('hintTitle')}>
                 💡 {t('hintBtn')} {puzzle.hints}
               </button>
+            )}
+            {puzzle && !done && puzzle.difficulty === 'hard' && (
+              <>
+                <button className="icon" aria-label={t('rotateLeft')} title={t('rotateLeft')} onClick={() => spinPiece(-0.32)}>↺</button>
+                <button className="icon" aria-label={t('rotateRight')} title={t('rotateRight')} onClick={() => spinPiece(0.32)}>↻</button>
+              </>
             )}
             {puzzle && <button onClick={() => setPuzzle(null)}>{t('exit')}</button>}
             <button
@@ -113,7 +195,43 @@ export default function App() {
         </div>
       )}
 
-      {!selected && <p className={`hint${puzzle ? ' hint-puzzle' : ''}`}>{puzzle ? (done ? '' : t('puzzleHint')) : t('hint')}</p>}
+      {!selected && !menu && (
+        <p className={`hint${puzzle ? ' hint-puzzle' : ''}`}>
+          {puzzle ? (done ? '' : t(puzzle.region === 'world' ? 'worldHint' : puzzle.difficulty === 'easy' ? 'puzzleHintEasy' : puzzle.difficulty === 'hard' ? 'puzzleHintHard' : 'puzzleHint')) : t('hint')}
+        </p>
+      )}
+      {menu && (
+        <div className="menu" onClick={() => setMenu(false)}>
+          <div className="menu-card" role="dialog" aria-label={t('chooseRegion')} onClick={(e) => e.stopPropagation()}>
+            <h2>{t('chooseRegion')}</h2>
+            <button className="world-choice" onClick={() => start('world')}>
+              {t('scatterWorld')}
+              <small>{t('worldBlurb')}</small>
+            </button>
+            <div className="region-grid">
+              {REGIONS.filter((r) => r.id !== 'world').map((r) => {
+                const rec = bestTime(records, r.id, draftDiff);
+                return (
+                  <button key={r.id} className={r.id === draftRegion ? 'active' : ''} aria-pressed={r.id === draftRegion} onClick={() => setDraftRegion(r.id)}>
+                    {rec != null && <span className="mark">✓</span>}
+                    {r.name[lang]}
+                    {rec != null && <small>{t('best')} {formatTime(rec)}</small>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="diff" role="group" aria-label={t('difficulty')}>
+              {DIFFICULTIES.map((d) => (
+                <button key={d} className={d === draftDiff ? 'active' : ''} aria-pressed={d === draftDiff} onClick={() => setDraftDiff(d)}>
+                  {t(DIFF_NAME[d])}
+                </button>
+              ))}
+            </div>
+            <p className="menu-note">{t(DIFF_HINT[draftDiff])}</p>
+            <button className="primary" onClick={() => start()}>{t('start')}</button>
+          </div>
+        </div>
+      )}
       {selected && <CountryCard id={selected} onClose={close} />}
     </div>
   );
