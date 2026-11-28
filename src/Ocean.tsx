@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import type { GlobeStyle } from './globeStyles';
 import { CRYSTAL_GLSL, EQ_GLSL, earthTexture, shared } from './crystal';
 import { ANTIQUE_GLSL } from './antique';
+import { DECOR_GLSL, decorTexture, decorUniforms } from './decor';
+import type { Lang } from './i18n';
 
 const vertexShader = /* glsl */ `
   varying vec3 vPos;
@@ -21,6 +23,7 @@ const fragmentShader = /* glsl */ `
   ${EQ_GLSL}
   ${CRYSTAL_GLSL}
   ${ANTIQUE_GLSL}
+  ${DECOR_GLSL}
 
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float noise(vec3 x) {
@@ -42,6 +45,7 @@ const fragmentShader = /* glsl */ `
     vec3 n = normalize(vPos);
     vec2 uv = vec2(atan(n.x, n.z) / 6.2831853 + 0.5, asin(clamp(n.y, -1.0, 1.0)) / 3.1415927 + 0.5);
     vec4 m = texture2D(uMask, uv);
+    float pxSize = length(fwidth(vPos));
 
     // Sea-floor relief: height → colour, plus slope shading from finite differences.
     float h = floorHeight(n, m);
@@ -86,9 +90,16 @@ const fragmentShader = /* glsl */ `
       float w = fwidth(d);
       float line = (1.0 - smoothstep(w * 0.5, w * 1.5, fd)) * smoothstep(0.03, 0.2, m.g) * (1.0 - smoothstep(0.85, 1.0, m.g));
       c = mix(c, uShadow, line * 0.45);
+      // Map decorations: rhumb lines, roses, cartouche, ships, monsters (kept off the coast).
+      float seaOpen = 1.0 - smoothstep(0.08, 0.4, m.r);
+      vec4 rh = rhumbs(n, pxSize);
+      c = mix(c, rh.rgb, rh.a * uDecor * uDecorLines * seaOpen);
+      vec4 dc = mapDecor(n);
+      float da = dc.a * uDecor * seaOpen;
+      c = mix(c, dc.rgb, da);
       c = agedPaper(n, c);
       vec4 ink = graticule(n);
-      c = mix(c, ink.rgb, ink.a);
+      c = mix(c, ink.rgb, ink.a * (1.0 - da));
       c *= 0.62 + 0.48 * max(dot(n, uLightDir), 0.0);
       c += vec3(1.0, 0.95, 0.82) * varnishStreak(n, uLightDir, V) * uGlint * 1.15;
       c *= mix(0.55, 1.0, pow(max(dot(n, V), 0.0), 0.4));
@@ -116,10 +127,13 @@ interface Props {
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   /** Land is blank plaster: the countries have left the globe. */
   bare?: boolean;
+  /** A puzzle is in progress: decorations fade so they do not distract. */
+  locked?: boolean;
+  lang: Lang;
 }
 
 /** Ocean sphere: sea-floor relief seen through the water, coastal shadows and a sun glint. */
-export default function Ocean({ style, mask, lightDir, onPointerOver, onClick, bare = false }: Props) {
+export default function Ocean({ style, mask, lightDir, onPointerOver, onClick, bare = false, locked = false, lang }: Props) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -139,11 +153,20 @@ export default function Ocean({ style, mask, lightDir, onPointerOver, onClick, b
           uBare: { value: bare ? 1 : 0 },
           uEarth: { value: earthTexture() },
           uBaseGlow: shared.uBaseGlow,
+          uDecorTex: { value: decorTexture(lang) },
+          uDecor: { value: 1 },
+          uDecorLines: { value: 1 },
+          ...decorUniforms(),
         },
       }),
     [style, mask, lightDir],
   );
   useEffect(() => { material.uniforms.uBare.value = bare ? 1 : 0; }, [material, bare]);
+  useEffect(() => {
+    material.uniforms.uDecor.value = bare ? 0 : locked ? 0.28 : 1;
+    material.uniforms.uDecorLines.value = locked || bare ? 0 : 1;
+  }, [material, bare, locked]);
+  useEffect(() => { material.uniforms.uDecorTex.value = decorTexture(lang); }, [material, lang]);
   useFrame(({ clock }) => { if (!style.realistic) shared.uTime.value = clock.elapsedTime; });
   return (
     <mesh
