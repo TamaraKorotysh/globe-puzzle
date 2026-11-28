@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { view } from '../GlobeControls';
-import { HALF_FOV_TAN } from './layout';
+import { HALF_FOV_TAN, trayLayout } from './layout';
 
 /** Top of the desk, in room coordinates (the interior group, before view.frame). */
 export const TABLE_TOP = -1.62;
@@ -94,47 +94,35 @@ function stackPlace(batchIndex: number, slot: number, totalBatches: number, wide
   return out;
 }
 
-/** Open batch laid out on the view plane, in front of the globe. Distances are fractions of the view half-height. */
-function raisedLayout(aspect: number, dist: number) {
-  const wide = aspect >= 1;
-  const cols = wide ? 6 : 4;
-  const depth = Math.max(0.45, (dist - 1) * 0.55);
-  const hh = depth * HALF_FOV_TAN;
-  const colGap = Math.min(wide ? 0.42 : 0.36, (Math.abs(aspect) * 1.45) / Math.max(1, cols - 1));
-  const rowGap = wide ? 0.28 : 0.22;
-  // Low enough to leave the globe readable, high enough that a straight-on view does not sink the cards into the table.
-  return { cols, depth, hh, colGap, rowGap, y0: wide ? -0.42 : -0.36 };
+/** Distance of the open batch's plane from the camera: between the camera and the globe. */
+function raisedDepth(dist: number) {
+  return Math.max(0.45, (dist - 1) * 0.55);
 }
 
 /**
- * Box around an open batch of `count` pieces, in view half-heights (same units as the layout),
- * plus the plane's distance from the camera. Used for the backing panel behind the raised pieces.
+ * The open batch waits in the same side trays as a continent puzzle: columns left and right
+ * on a desktop, rows above and below on a phone. Returns the slot centre and radius in view
+ * half-heights, plus the plane's distance from the camera.
  */
-export function raisedBounds(count: number, aspect: number, dist: number) {
-  const { cols, depth, colGap, rowGap, y0 } = raisedLayout(aspect, dist);
-  const rows = Math.max(1, Math.ceil(count / cols));
-  const widest = Math.min(cols, Math.max(1, count));
-  const mx = 0.24, my = 0.17;
-  // Never wider than the screen (half-width in these units is the aspect), so the brass rim stays visible on a phone.
-  const hw = Math.min(((widest - 1) / 2) * colGap + mx, Math.abs(aspect) * 0.96);
-  return { depth, x0: -hw, x1: hw, y0: y0 - my, y1: y0 + (rows - 1) * rowGap + my };
+export function raisedSlot(slot: number, batch: number, aspect: number, dist: number) {
+  const t = trayLayout(aspect, batch);
+  const [x, y] = t.slots[Math.min(slot, t.slots.length - 1)] ?? [0, 0];
+  return { x, y, r: t.r, depth: raisedDepth(dist) };
 }
 
-/**
- * One piece of the open batch. Columns run across the screen, rows up it,
- * on a plane between the camera and the globe, so a straight-on look shows the map.
- */
+/** Tray bands for the backing panel of the open batch (view half-heights) and their depth. */
+export function raisedBands(batch: number, aspect: number, dist: number) {
+  return { bands: trayLayout(aspect, batch).bands, depth: raisedDepth(dist) };
+}
+
+/** One piece of the open batch, in world space, on a plane facing the camera. */
 function raisedPlace(
   slot: number, batch: number, aspect: number, dist: number,
   camPos: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3, forward: THREE.Vector3,
   out: THREE.Vector3,
 ) {
-  const { cols, depth, hh, colGap, rowGap, y0 } = raisedLayout(aspect, dist);
-  const col = slot % cols;
-  const row = Math.floor(slot / cols);
-  const rowCount = Math.min(cols, batch - row * cols);
-  const x = (col - (rowCount - 1) / 2) * colGap;
-  const y = y0 + row * rowGap;
+  const { x, y, depth } = raisedSlot(slot, batch, aspect, dist);
+  const hh = depth * HALF_FOV_TAN;
   return out.copy(camPos).addScaledVector(forward, depth).addScaledVector(right, x * hh).addScaledVector(up, y * hh);
 }
 
@@ -170,7 +158,12 @@ export function tableMotion(
   const totalBatches = Math.max(1, Math.ceil(total / batch));
   const wide = aspect >= 1;
   const raised = p.mode === 'park' || (p.mode === 'deal' && p.opening);
-  const shown = tableScale(p.radius, true);
+  // Fill the tray slot like a continent puzzle, but keep a hint of real size:
+  // small countries take about three quarters of the slot, big ones all of it.
+  const slotInfo = raisedSlot(p.batchSlot, batch, aspect, camDist);
+  const slotWorld = slotInfo.r * slotInfo.depth * HALF_FOV_TAN;
+  const fill = THREE.MathUtils.lerp(0.72, 1.0, THREE.MathUtils.smoothstep(p.radius, 0.02, 0.2));
+  const shown = (slotWorld * fill) / Math.max(p.radius, 1e-4);
   const piled = tableScale(p.radius, false);
   const scale = raised ? shown : piled;
   const toCamera = _face.copy(viewForward).negate();
