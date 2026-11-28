@@ -122,7 +122,8 @@ body { background: var(--bg); touch-action: none; -webkit-user-select: none; use
   position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
 }
-.hud-buttons { display: flex; gap: 6px; pointer-events: auto; }
+.hud-buttons { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px); }
+.counter .time { font-weight: 650; font-size: 13px; opacity: 0.85; margin-top: 2px; }
 .hud button {
   white-space: nowrap;
   border: 0; font: inherit; font-weight: 650; font-size: 14px; color: var(--text);
@@ -146,6 +147,43 @@ body { background: var(--bg); touch-action: none; -webkit-user-select: none; use
 }
 @media (max-aspect-ratio: 1/1) { .hint-puzzle { display: none; } }
 .hud button:disabled { opacity: 0.45; cursor: default; }
+
+.menu {
+  position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.45); pointer-events: auto;
+}
+.menu-card {
+  width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto;
+  background: var(--panel); border-radius: 16px; padding: 16px 16px 14px;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.menu-card h2 { margin: 0 0 10px; font-size: 18px; }
+.world-choice {
+  display: block; width: 100%; margin: 0 0 10px; border: 0; cursor: pointer; text-align: left;
+  font: inherit; font-weight: 750; color: #1b1006; background: var(--accent);
+  border-radius: 14px; padding: 10px 12px;
+}
+.world-choice small { display: block; font-weight: 600; font-size: 12.5px; line-height: 1.35; margin-top: 2px; opacity: 0.8; }
+.region-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.region-grid button, .diff button {
+  border: 0; font: inherit; font-weight: 650; cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); color: var(--text);
+  border-radius: 12px; padding: 8px 10px; text-align: left;
+}
+.region-grid button .mark { float: right; }
+.region-grid button small { display: block; font-weight: 600; opacity: 0.75; font-size: 12px; }
+.region-grid button.active, .diff button.active, .menu-card .primary { background: var(--accent); color: #1b1006; }
+.diff { display: flex; gap: 6px; margin: 12px 0 6px; }
+.diff button { flex: 1; text-align: center; }
+.menu-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.menu-card .primary {
+  width: 100%; border: 0; font: inherit; font-weight: 750; font-size: 15px;
+  border-radius: 999px; padding: 10px; cursor: pointer;
+}
+.look-antique .menu-card { background: rgba(62, 44, 28, 0.96); color: #f3e6c4; border-color: rgba(243, 230, 196, 0.18); }
+.look-antique .menu-card .menu-note { color: #e6d3b0; }
+.look-antique .region-grid button, .look-antique .diff button { background: #4a3424; color: #f3e6c4; }
+.look-antique .region-grid button.active, .look-antique .diff button.active, .look-antique .menu-card .primary { background: var(--accent); color: #1b1006; }
 .placed-label {
   border: 0; cursor: pointer; white-space: nowrap; font: inherit; font-weight: 750; font-size: 14px;
   color: #1b1006; background: #fff6d6; padding: 5px 11px; border-radius: 999px;

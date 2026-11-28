@@ -91,8 +91,49 @@ const capFor = (id) => {
 };
 
 const countries = {}, noCap = [], noFlag = [];
-// Natural Earth's Russian names that we write differently.
-const RU_NAME_FIX = { BLR: 'Беларусь' };
+// Natural Earth's names that we write differently. Russian forms follow current official usage
+// (UN / the country's own name), not the older Soviet exonyms still found in the 50m file.
+const RU_NAME_FIX = {
+  BLR: 'Беларусь', TKM: 'Туркменистан', MDA: 'Молдова', KGZ: 'Кыргызстан',
+  CYM: 'Острова Кайман', IMN: 'Остров Мэн', NFK: 'Остров Норфолк',
+  FSM: 'Федеративные Штаты Микронезии',
+  SHN: 'Острова Святой Елены, Вознесения и Тристан-да-Кунья',
+};
+const EN_NAME_FIX = {
+  CIV: 'Côte d’Ivoire',
+  SHN: 'Saint Helena, Ascension and Tristan da Cunha',
+};
+// Capitals Natural Earth still has wrong, or omits. Coordinates are the city itself.
+const CAPITAL_FIX = {
+  KAZ: { en: 'Astana', ru: 'Астана' },
+  TZA: { en: 'Dodoma', ru: 'Додома', lon: 35.739, lat: -6.173 },
+  BDI: { en: 'Gitega', ru: 'Гитега', lon: 29.924, lat: -3.427 },
+  BEN: { en: 'Porto-Novo', ru: 'Порто-Ново', lon: 2.629, lat: 6.497 },
+  PLW: { en: 'Ngerulmud', ru: 'Нгерулмуд', lon: 134.603, lat: 7.497 },
+  GNQ: { en: 'Ciudad de la Paz', ru: 'Сьюдад-де-ла-Пас', lon: 10.824, lat: 1.592 },
+  USA: { en: 'Washington, D.C.', ru: 'Вашингтон' },
+  MNP: { en: 'Saipan', ru: 'Сайпан', lon: 145.755, lat: 15.177 },
+  VIR: { en: 'Charlotte Amalie', ru: 'Шарлотта-Амалия', lon: -64.93, lat: 18.341 },
+  PRI: { en: 'San Juan', ru: 'Сан-Хуан', lon: -66.147, lat: 18.345 },
+  SGS: { en: 'King Edward Point', ru: 'Кинг-Эдуард-Пойнт', lon: -36.496, lat: -54.283 },
+  SHN: { en: 'Jamestown', ru: 'Джеймстаун', lon: -5.717, lat: -15.925 },
+  PCN: { en: 'Adamstown', ru: 'Адамстаун', lon: -130.101, lat: -25.066 },
+  AIA: { en: 'The Valley', ru: 'Валли', lon: -63.055, lat: 18.217 },
+  VGB: { en: 'Road Town', ru: 'Род-Таун', lon: -64.41, lat: 18.48 },
+  MSR: { en: 'Brades', ru: 'Брейдес', lon: -62.22, lat: 16.74 },
+  JEY: { en: 'Saint Helier', ru: 'Сент-Хелиер', lon: -2.1, lat: 49.22 },
+  GGY: { en: 'St. Peter Port', ru: 'Сент-Питер-Порт', lon: -2.535, lat: 49.455 },
+  NIU: { en: 'Alofi', ru: 'Алофи', lon: -169.918, lat: -19.054 },
+  COK: { en: 'Avarua', ru: 'Аваруа', lon: -159.771, lat: -21.207 },
+  SPM: { en: 'Saint-Pierre', ru: 'Сен-Пьер', lon: -56.29, lat: 46.88 },
+  WLF: { en: 'Mata-Utu', ru: 'Мата-Уту', lon: -176.173, lat: -13.282 },
+  MAF: { en: 'Marigot', ru: 'Мариго', lon: -63.083, lat: 18.07 },
+  BLM: { en: 'Gustavia', ru: 'Густавия', lon: -62.848, lat: 17.898 },
+  FRO: { en: 'Tórshavn', ru: 'Торсхавн', lon: -6.9, lat: 62.135 },
+  NFK: { en: 'Kingston', ru: 'Кингстон', lon: 167.959, lat: -29.055 },
+  SXM: { en: 'Philipsburg', ru: 'Филипсбург', lon: -63.04, lat: 18.04 },
+  CYN: { en: 'North Nicosia', ru: 'Северная Никосия', lon: 33.365, lat: 35.177 },
+};
 for (const f of full.features) {
   const p = f.properties, id = p.ADM0_A3;
   if (countries[id] || !borderIds.has(id)) continue;
@@ -101,11 +142,16 @@ for (const f of full.features) {
   if (id === 'KOS') iso2 = 'XK';
   const flag = iso2 && flagSet.has(iso2.toLowerCase()) ? iso2.toLowerCase() : null;
   const cp = capFor(id);
-  const capital = cp ? { en: cp.NAME_EN || cp.NAME, ru: cp.NAME_RU || cp.NAME_EN || cp.NAME } : null;
-  const capitalLonLat = cp ? [+(+cp.LONGITUDE).toFixed(3), +(+cp.LATITUDE).toFixed(3)] : null;
-  if (!cp) noCap.push(id);
+  let capital = cp ? { en: cp.NAME_EN || cp.NAME, ru: cp.NAME_RU || cp.NAME_EN || cp.NAME } : null;
+  let capitalLonLat = cp ? [+(+cp.LONGITUDE).toFixed(3), +(+cp.LATITUDE).toFixed(3)] : null;
+  if (!cp && !CAPITAL_FIX[id]) noCap.push(id);
   if (!flag) noFlag.push(id);
-  countries[id] = { id, iso2, name: { en: p.NAME_EN || p.NAME, ru: RU_NAME_FIX[id] || p.NAME_RU || p.NAME_EN || p.NAME },
+  const fixedCap = CAPITAL_FIX[id];
+  if (fixedCap) {
+    capital = { en: fixedCap.en, ru: fixedCap.ru };
+    if (fixedCap.lon != null) capitalLonLat = [fixedCap.lon, fixedCap.lat];
+  }
+  countries[id] = { id, iso2, name: { en: EN_NAME_FIX[id] || p.NAME_EN || p.NAME, ru: RU_NAME_FIX[id] || p.NAME_RU || p.NAME_EN || p.NAME },
     capital, capitalLonLat, continent: p.CONTINENT, flag };
 }
 const keys = Object.keys(countries);

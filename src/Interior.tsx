@@ -5,7 +5,7 @@ import { TILT, view } from './GlobeControls';
 
 /**
  * Desk-globe scene in "room" coordinates (world-up = +Y, camera in front on +Z, globe centre at the origin):
- * bronze stand with a half-meridian ring and pole pins, a wooden table, a papered wall, a stack of books.
+ * a turned bronze stand with a half-meridian, a wooden table, and a study wall with a window and a framed map.
  * The whole group follows view.frame, so it stays still on screen while the globe spins.
  */
 const TABLE_Y = -1.62;
@@ -53,37 +53,91 @@ function woodTexture() {
   }, [2, 1.4]);
 }
 
-/** Old green damask-ish wallpaper: stripes and small diamonds. */
+/** Quiet study wallpaper: mottled green, no large motif. */
 function wallTexture() {
   return canvasTexture(256, 256, (g) => {
-    g.fillStyle = '#2f3a2c';
+    g.fillStyle = '#323a30';
     g.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 64) {
-      g.fillStyle = 'rgba(0,0,0,0.18)';
-      g.fillRect(x + 30, 0, 4, 256);
+    for (let i = 0; i < 5000; i++) {
+      const v = Math.random() * 28 - 14;
+      g.fillStyle = `rgba(${78 + v},${88 + v},${68 + v},${0.035 + Math.random() * 0.05})`;
+      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3);
     }
-    g.fillStyle = 'rgba(190,170,110,0.16)';
-    for (const [x, y] of [[0, 0], [64, 64], [128, 0], [192, 64], [0, 128], [64, 192], [128, 128], [192, 192], [256, 0], [256, 128]]) {
-      g.beginPath();
-      g.moveTo(x, y - 14); g.lineTo(x + 9, y); g.lineTo(x, y + 14); g.lineTo(x - 9, y); g.closePath();
-      g.fill();
-    }
-    for (let i = 0; i < 1500; i++) {
-      g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`;
-      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-  }, [10, 5]);
+    g.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 1, 256);
+  }, [8, 4]);
 }
 
-/** Soft round shadow for the table. */
+/** Dark dado: stiles and recessed panels. */
+function panelTexture() {
+  return canvasTexture(512, 256, (g) => {
+    g.fillStyle = '#3a2414';
+    g.fillRect(0, 0, 512, 256);
+    g.fillStyle = '#5c3e24';
+    g.fillRect(0, 0, 512, 12);
+    g.fillRect(0, 244, 512, 12);
+    for (let i = 0; i < 4; i++) {
+      const x = 18 + i * 126;
+      g.fillStyle = '#2a180e';
+      g.fillRect(x, 32, 96, 186);
+      g.strokeStyle = '#6a4a2c';
+      g.lineWidth = 5;
+      g.strokeRect(x + 7, 40, 82, 170);
+      g.strokeStyle = 'rgba(0,0,0,0.45)';
+      g.lineWidth = 2;
+      g.strokeRect(x + 12, 46, 72, 158);
+    }
+  }, [6, 1]);
+}
+
+/** Soft contact shadow, darker at the foot and trailing away from the window. */
 function shadowTexture() {
   return canvasTexture(256, 256, (g) => {
-    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r.addColorStop(0, 'rgba(0,0,0,0.75)');
-    r.addColorStop(0.5, 'rgba(0,0,0,0.35)');
+    const r = g.createRadialGradient(148, 108, 6, 148, 118, 120);
+    r.addColorStop(0, 'rgba(0,0,0,0.62)');
+    r.addColorStop(0.22, 'rgba(0,0,0,0.32)');
+    r.addColorStop(0.55, 'rgba(0,0,0,0.12)');
     r.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = r;
     g.fillRect(0, 0, 256, 256);
+  });
+}
+
+/** A small hand-coloured chart for the frame on the wall. */
+function mapTexture() {
+  return canvasTexture(256, 320, (g) => {
+    g.fillStyle = '#efe2c4';
+    g.fillRect(0, 0, 256, 320);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = `rgba(120,70,30,${0.04 + Math.random() * 0.08})`;
+      g.beginPath();
+      g.ellipse(Math.random() * 256, Math.random() * 320, 8 + Math.random() * 28, 6 + Math.random() * 16, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(90,50,24,0.35)';
+    g.lineWidth = 1;
+    for (let y = 48; y < 280; y += 28) { g.beginPath(); g.moveTo(28, y); g.lineTo(228, y); g.stroke(); }
+    for (let x = 40; x < 230; x += 32) { g.beginPath(); g.moveTo(x, 36); g.lineTo(x, 284); g.stroke(); }
+    g.fillStyle = '#8d5a32';
+    g.beginPath();
+    g.moveTo(128, 82);
+    g.bezierCurveTo(158, 66, 208, 92, 212, 132);
+    g.bezierCurveTo(216, 168, 186, 176, 170, 206);
+    g.bezierCurveTo(160, 242, 138, 252, 130, 220);
+    g.bezierCurveTo(116, 238, 108, 188, 112, 164);
+    g.bezierCurveTo(100, 142, 112, 108, 126, 92);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    g.moveTo(48, 102);
+    g.bezierCurveTo(66, 88, 72, 124, 64, 158);
+    g.bezierCurveTo(58, 194, 68, 224, 54, 246);
+    g.bezierCurveTo(44, 216, 46, 164, 42, 128);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#6a3a22';
+    g.lineWidth = 2;
+    g.strokeRect(22, 28, 212, 264);
   });
 }
 
@@ -101,98 +155,166 @@ function standLayout() {
 
 export default function Interior() {
   const group = useRef<THREE.Group>(null);
+  const desk = useRef<THREE.Group>(null);
+  const stand = useRef<THREE.Group>(null);
   const { axis, low } = useMemo(standLayout, []);
+  const collars = useMemo(() => [-80, -45, -10, 25, 60, 85].map((deg) => {
+    const a = THREE.MathUtils.degToRad(deg);
+    return {
+      a,
+      pos: [Math.cos(a) * RING_R, Math.sin(a) * RING_R, 0] as [number, number, number],
+      q: new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(-Math.sin(a), Math.cos(a), 0),
+      ),
+    };
+  }), []);
   const mats = useMemo(() => ({
-    bronze: new THREE.MeshStandardMaterial({ color: '#7a5532', metalness: 0.45, roughness: 0.42 }),
+    bronze: new THREE.MeshStandardMaterial({ color: '#8c6239', metalness: 0.62, roughness: 0.34 }),
     wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0 }),
-    wall: new THREE.MeshStandardMaterial({ map: wallTexture(), roughness: 0.9 }),
-    panel: new THREE.MeshStandardMaterial({ color: '#3a2414', roughness: 0.6 }),
+    wall: new THREE.MeshStandardMaterial({ map: wallTexture(), roughness: 0.92 }),
+    panel: new THREE.MeshStandardMaterial({ map: panelTexture(), roughness: 0.72 }),
+    rail: new THREE.MeshStandardMaterial({ color: '#6b4a2c', roughness: 0.5 }),
     shadow: new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }),
     books: ['#5a1f1a', '#1f3a2a', '#2a2a4a', '#6b4a22'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 })),
     pages: new THREE.MeshStandardMaterial({ color: '#e6d9b8', roughness: 0.9 }),
+    frame: new THREE.MeshStandardMaterial({ color: '#4a3018', roughness: 0.55 }),
+    chart: new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.85 }),
+    window: new THREE.MeshStandardMaterial({ color: '#f4f7fb', emissive: '#c9dff2', emissiveIntensity: 1.15, roughness: 0.25 }),
+    mullion: new THREE.MeshStandardMaterial({ color: '#3a2818', roughness: 0.6 }),
   }), []);
 
   const baseGeo = useMemo(() => {
-    const prof = [[0, 0], [0.62, 0], [0.63, 0.03], [0.58, 0.07], [0.42, 0.11], [0.24, 0.16], [0.16, 0.22], [0.14, 0.3], [0.1, 0.33], [0, 0.33]]
-      .map(([x, y]) => new THREE.Vector2(x, y));
+    const prof = [
+      [0, 0], [0.64, 0], [0.66, 0.018], [0.6, 0.04], [0.58, 0.055],
+      [0.44, 0.07], [0.42, 0.09], [0.3, 0.108], [0.28, 0.13],
+      [0.18, 0.16], [0.15, 0.21], [0.12, 0.26], [0.09, 0.31], [0.07, 0.33], [0, 0.33],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
     return new THREE.LatheGeometry(prof, 64);
   }, []);
   const baseTop = TABLE_Y + 0.33;
   const stemLen = low.y - baseTop;
+  const shaft = Math.max(0.04, stemLen - 0.08);
 
-  useFrame(() => { group.current?.quaternion.copy(view.frame); });
+  useFrame(() => {
+    group.current?.quaternion.copy(view.frame);
+    // Below the tabletop the wood and the stand sit between the lens and the globe.
+    const camY = Math.sin(view.phi) * Math.cos(TILT) * view.dist + view.focus.y;
+    const clear = camY > TABLE_Y + 0.05;
+    if (desk.current) desk.current.visible = clear;
+    if (stand.current) stand.current.visible = clear;
+  });
 
   const noRay = () => null;
   return (
     <group ref={group}>
-      {/* Warm lamp from the upper left, fixed in the room. */}
+      {/* Warm lamp from the upper left, and a cooler fill from the window. */}
       <pointLight position={[-3, 2.6, 2]} intensity={14} distance={14} decay={1.6} color="#ffd9a0" />
+      <pointLight position={[-2.05, 2.15, -2.6]} intensity={8} distance={16} decay={2} color="#d7e6f4" />
 
-      {/* Stand: base, stem, ring with pole pins. */}
-      <group position={[low.x, TABLE_Y, low.z]}>
-        <mesh geometry={baseGeo} material={mats.bronze} raycast={noRay} />
-        <mesh position={[0, 0.33 + stemLen / 2, 0]} material={mats.bronze} raycast={noRay}>
-          <cylinderGeometry args={[0.045, 0.07, stemLen, 24]} />
-        </mesh>
-        <mesh position={[0, 0.33 + stemLen - 0.02, 0]} material={mats.bronze} raycast={noRay}>
-          <sphereGeometry args={[0.07, 24, 16]} />
-        </mesh>
-      </group>
-      <group quaternion={axis}>
-        <group rotation={[0, RING_TURN, 0]}>
-          <mesh rotation={[0, 0, RING_FROM]} material={mats.bronze} raycast={noRay}>
-            <torusGeometry args={[RING_R, 0.026, 12, 160, RING_TO - RING_FROM]} />
+      {/* Stand, meridian and pole pins. Hidden with the table so the underside stays clear. */}
+      <group ref={stand}>
+        <group position={[low.x, TABLE_Y, low.z]}>
+          <mesh geometry={baseGeo} material={mats.bronze} raycast={noRay} />
+          <mesh position={[0, 0.045, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.bronze} raycast={noRay}>
+            <torusGeometry args={[0.5, 0.012, 8, 32]} />
+          </mesh>
+          <mesh position={[0, 0.33 + 0.025, 0]} material={mats.bronze} raycast={noRay}>
+            <cylinderGeometry args={[0.09, 0.12, 0.05, 24]} />
+          </mesh>
+          <mesh position={[0, 0.33 + 0.05 + shaft / 2, 0]} material={mats.bronze} raycast={noRay}>
+            <cylinderGeometry args={[0.034, 0.046, shaft, 20]} />
+          </mesh>
+          <mesh position={[0, 0.33 + stemLen * 0.48, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.bronze} raycast={noRay}>
+            <torusGeometry args={[0.058, 0.013, 8, 18]} />
+          </mesh>
+          <mesh position={[0, 0.33 + stemLen - 0.02, 0]} material={mats.bronze} raycast={noRay}>
+            <sphereGeometry args={[0.072, 24, 16]} />
           </mesh>
         </group>
-        {/* Pins through the poles and a finial on top. */}
-        <mesh position={[0, 1.04, 0]} material={mats.bronze} raycast={noRay}>
-          <cylinderGeometry args={[0.014, 0.014, 0.1, 12]} />
-        </mesh>
-        <mesh position={[0, 1.11, 0]} material={mats.bronze} raycast={noRay}>
-          <sphereGeometry args={[0.032, 16, 12]} />
-        </mesh>
-        <mesh position={[0, 1.16, 0]} material={mats.bronze} raycast={noRay}>
-          <coneGeometry args={[0.018, 0.08, 12]} />
-        </mesh>
-        <mesh position={[0, -1.04, 0]} material={mats.bronze} raycast={noRay}>
-          <cylinderGeometry args={[0.014, 0.014, 0.1, 12]} />
-        </mesh>
+        <group quaternion={axis}>
+          <group rotation={[0, RING_TURN, 0]}>
+            <mesh rotation={[0, 0, RING_FROM]} material={mats.bronze} raycast={noRay}>
+              <torusGeometry args={[RING_R, 0.022, 12, 160, RING_TO - RING_FROM]} />
+            </mesh>
+            {collars.map((c) => (
+              <mesh key={c.a} position={c.pos} quaternion={c.q} material={mats.bronze} raycast={noRay}>
+                <torusGeometry args={[0.05, 0.011, 8, 16]} />
+              </mesh>
+            ))}
+          </group>
+          {/* Pins through the poles and a finial on top. */}
+          <mesh position={[0, 1.04, 0]} material={mats.bronze} raycast={noRay}>
+            <cylinderGeometry args={[0.014, 0.014, 0.1, 12]} />
+          </mesh>
+          <mesh position={[0, 1.11, 0]} material={mats.bronze} raycast={noRay}>
+            <sphereGeometry args={[0.032, 16, 12]} />
+          </mesh>
+          <mesh position={[0, 1.16, 0]} material={mats.bronze} raycast={noRay}>
+            <coneGeometry args={[0.018, 0.08, 12]} />
+          </mesh>
+          <mesh position={[0, -1.04, 0]} material={mats.bronze} raycast={noRay}>
+            <cylinderGeometry args={[0.014, 0.014, 0.1, 12]} />
+          </mesh>
+        </group>
       </group>
 
-      {/* Table top and shadows. */}
-      <mesh position={[0, TABLE_Y - 0.06, -0.5]} material={mats.wood} raycast={noRay}>
-        <boxGeometry args={[14, 0.12, 9]} />
-      </mesh>
-      <mesh position={[low.x, TABLE_Y + 0.002, low.z]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow} raycast={noRay}>
-        <planeGeometry args={[1.8, 1.8]} />
-      </mesh>
-      <mesh position={[0.5, TABLE_Y + 0.001, -0.4]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow} raycast={noRay}>
-        <planeGeometry args={[3.2, 2.2]} />
-      </mesh>
-
-      {/* Wall: wallpaper above dark wooden panelling. */}
+      {/* Back wall, window and a framed chart. They stay when the camera goes under the table. */}
       <mesh position={[0, 2.4, -4.6]} material={mats.wall} raycast={noRay}>
         <planeGeometry args={[24, 8.4]} />
       </mesh>
-      <mesh position={[0, TABLE_Y + 0.25, -4.55]} material={mats.panel} raycast={noRay}>
-        <boxGeometry args={[24, 1.4, 0.1]} />
+      <mesh position={[0, TABLE_Y + 0.32, -4.52]} material={mats.panel} raycast={noRay}>
+        <boxGeometry args={[24, 1.55, 0.08]} />
       </mesh>
+      <mesh position={[0, TABLE_Y + 1.12, -4.46]} material={mats.rail} raycast={noRay}>
+        <boxGeometry args={[24, 0.06, 0.1]} />
+      </mesh>
+      <group position={[-2.15, 2.2, -4.46]}>
+        <mesh position={[0, 0, -0.01]} material={mats.window} raycast={noRay}>
+          <planeGeometry args={[1.5, 1.1]} />
+        </mesh>
+        <mesh position={[0, 0.59, 0]} material={mats.mullion} raycast={noRay}><boxGeometry args={[1.66, 0.08, 0.05]} /></mesh>
+        <mesh position={[0, -0.59, 0]} material={mats.mullion} raycast={noRay}><boxGeometry args={[1.66, 0.08, 0.05]} /></mesh>
+        <mesh position={[-0.79, 0, 0]} material={mats.mullion} raycast={noRay}><boxGeometry args={[0.08, 1.1, 0.05]} /></mesh>
+        <mesh position={[0.79, 0, 0]} material={mats.mullion} raycast={noRay}><boxGeometry args={[0.08, 1.1, 0.05]} /></mesh>
+        <mesh position={[0, 0, 0.02]} material={mats.mullion} raycast={noRay}><boxGeometry args={[0.04, 1.1, 0.04]} /></mesh>
+        <mesh position={[0, 0, 0.02]} material={mats.mullion} raycast={noRay}><boxGeometry args={[1.5, 0.04, 0.04]} /></mesh>
+      </group>
+      <group position={[2.45, 1.35, -4.44]}>
+        <mesh material={mats.frame} raycast={noRay}>
+          <boxGeometry args={[1.2, 1.5, 0.05]} />
+        </mesh>
+        <mesh position={[0, 0, 0.035]} material={mats.chart} raycast={noRay}>
+          <planeGeometry args={[1.02, 1.3]} />
+        </mesh>
+      </group>
 
-      {/* A stack of old books to the left. */}
-      <group position={[-2.3, TABLE_Y, -0.6]} rotation={[0, 0.35, 0]}>
-        {[[0.95, 0.16, 0.7, 0], [0.85, 0.13, 0.62, 0.12], [0.9, 0.18, 0.66, -0.08], [0.75, 0.12, 0.55, 0.2]].reduce<{ y: number; el: JSX.Element[] }>(
-          (acc, [w, h, d, r], i) => {
-            acc.el.push(
-              <group key={i} position={[0, acc.y + h / 2, 0]} rotation={[0, r, 0]}>
-                <mesh material={mats.books[i]} raycast={noRay}><boxGeometry args={[w, h, d]} /></mesh>
-                <mesh position={[0.02, 0, 0]} material={mats.pages} raycast={noRay}><boxGeometry args={[w - 0.02, h * 0.8, d + 0.004]} /></mesh>
-              </group>,
-            );
-            acc.y += h;
-            return acc;
-          },
-          { y: 0, el: [] },
-        ).el}
+      {/* Table, its shadow and the books. Hidden once the camera drops through the tabletop. */}
+      <group ref={desk}>
+        <mesh position={[0, TABLE_Y - 0.06, -0.53]} material={mats.wood} raycast={noRay}>
+          <boxGeometry args={[14, 0.12, 8.94]} />
+        </mesh>
+        <mesh position={[0, TABLE_Y - 0.06, 3.94]} rotation={[0, 0, Math.PI / 2]} material={mats.wood} raycast={noRay}>
+          <cylinderGeometry args={[0.06, 0.06, 14, 16]} />
+        </mesh>
+        <mesh position={[low.x + 0.12, TABLE_Y + 0.004, low.z + 0.08]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow} raycast={noRay}>
+          <planeGeometry args={[1.7, 1.15]} />
+        </mesh>
+        <group position={[-4.15, TABLE_Y, -2.35]} rotation={[0, 0.35, 0]}>
+          {[[0.95, 0.16, 0.7, 0], [0.85, 0.13, 0.62, 0.12], [0.9, 0.18, 0.66, -0.08], [0.75, 0.12, 0.55, 0.2]].reduce<{ y: number; el: JSX.Element[] }>(
+            (acc, [w, h, d, r], i) => {
+              acc.el.push(
+                <group key={i} position={[0, acc.y + h / 2, 0]} rotation={[0, r, 0]}>
+                  <mesh material={mats.books[i]} raycast={noRay}><boxGeometry args={[w, h, d]} /></mesh>
+                  <mesh position={[0.02, 0, 0]} material={mats.pages} raycast={noRay}><boxGeometry args={[w - 0.02, h * 0.8, d + 0.004]} /></mesh>
+                </group>,
+              );
+              acc.y += h;
+              return acc;
+            },
+            { y: 0, el: [] },
+          ).el}
+        </group>
       </group>
     </group>
   );

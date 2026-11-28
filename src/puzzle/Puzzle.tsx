@@ -12,25 +12,32 @@ import { antiqueSlabMaterial, plasterMaterial } from '../antique';
 import { landMaskTexture } from '../geo/landMask';
 import { countries, disputed, isDisputedZone } from '../data';
 import type { Lang } from '../i18n';
-import { lonLatToVec3 } from '../geo/sphere';
-import { buildEuropePieces, type Piece } from './pieces';
-import { HALF_FOV_TAN, TRAY_DEPTH, puzzleAimLat, puzzleCameraDistance, trayLayout } from './layout';
+import { buildRegionPieces, buildWorldPieces, type Piece } from './pieces';
+import { buildOceanPieces, oceanPieceMaterial } from './oceans';
+import { HALF_FOV_TAN, TRAY_DEPTH, frameFromPieces, puzzleCameraDistance, trayLayout } from './layout';
+import { PIECE_ROTATE, type Difficulty, type RegionId } from './regions';
 import { sfx } from './sounds';
+import { view } from '../GlobeControls';
+import { BATCH_DESK, BATCH_PHONE, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, roomToWorld, tableFocus, tableMotion, tableScale, worldUp } from './world';
 
 interface Props {
   world: WorldGeometry;
   style: GlobeStyle;
-  /** Ids of all pieces, once they are built. */
-  onInit: (ids: string[]) => void;
+  region: RegionId;
+  difficulty: Difficulty;
+  /** Piece ids, the countries each one covers, and tiny countries left pulsing on the globe. */
+  onInit: (info: { ids: string[]; covers: Record<string, string[]>; pulse: string[] }) => void;
   onPlaced: (id: string) => void;
   lang: Lang;
   /** Increments each time the player asks for a hint. */
   hint: number;
   /** Player clicked the name of a placed country. */
   onInfo: (id: string) => void;
+  /** Whole-world level: which batch is on the table (1-based). */
+  onBatch?: (index: number, total: number) => void;
 }
 
-type Mode = 'fly' | 'park' | 'drag' | 'snap' | 'done';
+type Mode = 'fly' | 'park' | 'drag' | 'snap' | 'done' | 'burst' | 'pile' | 'deal';
 
 interface Runtime {
   piece: Piece;
@@ -44,6 +51,21 @@ interface Runtime {
   homeInv: THREE.Quaternion;
   ballR: number;
   near: boolean;
+  /** Hard mode: extra spin around the piece's own up-axis. Zero when it can snap. */
+  twist: number;
+  /** Whole world: wait this long before this piece leaves the globe. */
+  delay: number;
+  /** Lay-flat yaw on the table. */
+  yaw: number;
+  /** Sideways kick at the top of the pop, globe space. */
+  kick: THREE.Vector3;
+  /** Index of this piece inside its batch. */
+  batchSlot: number;
+  pileIndex: number;
+  /** The deal animation lifts the batch when true, and sets it back on the pile when false. */
+  opening: boolean;
+  /** This piece's outline should show (easy ignores it and always shows). */
+  showSlot: boolean;
   /** Current size of the mesh. */
   scale: number;
   /** Seconds the flight into place takes (longer when a hint flies it). */
@@ -58,12 +80,16 @@ const KINEMATIC = 2;
 const TOUCH_LIFT_PX = 56;
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
-const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _fwd = new THREE.Vector3(), _toCam = new THREE.Vector3();
 const _ray = new THREE.Raycaster();
 const _tilt = new THREE.Quaternion();
 const _hq = new THREE.Quaternion(), _cq = new THREE.Quaternion();
 const _hv = new THREE.Vector3(), _cv = new THREE.Vector3();
 const _eul = new THREE.Euler();
+const _spin = new THREE.Quaternion();
+const _plane = new THREE.Plane();
+const _table = new THREE.Vector3();
+const _zeroKick = new THREE.Vector3();
 const handleGeometry = new THREE.SphereGeometry(1, 12, 8);
 
 function roundedRect(x0: number, y0: number, x1: number, y1: number, r: number) {
@@ -95,8 +121,18 @@ function hitSphere(ray: THREE.Ray, r: number, out: THREE.Vector3) {
   return out.copy(ray.direction).multiplyScalar(t).add(ray.origin);
 }
 
-export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onInfo }: Props) {
-  const pieces = useMemo(() => buildEuropePieces(world), [world]);
+export default function Puzzle({ world, style, region, difficulty, onInit, onPlaced, lang, hint, onInfo, onBatch }: Props) {
+  const worldMode = region === 'world';
+  const built = useMemo(
+    () => (region === 'oceans'
+      ? { pieces: buildOceanPieces(world), pulse: [] as string[] }
+      : region === 'world'
+        ? buildWorldPieces(world)
+        : buildRegionPieces(world, region)),
+    [world, region],
+  );
+  const pieces = built.pieces;
+  const frame = useMemo(() => frameFromPieces(pieces), [pieces]);
   const colors = useCountryColors(world, style);
   const [placed, setPlaced] = useState<Set<string>>(() => new Set());
   const { camera, gl, size, controls } = useThree() as unknown as {
@@ -106,35 +142,64 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
   const materials = useMemo(() => {
     const m = new Map<string, THREE.Material>();
     for (const p of pieces) {
+      if (p.tint) { m.set(p.id, oceanPieceMaterial(style, p.tint, world.height)); continue; }
       const disputed = isDisputedZone(p.id);
+      const colorId = p.covers[0] ?? p.id;
       if (style.realistic) {
         const mat = earthSlabMaterial({ height: world.height, disputed, translucent: true, glow: 1 });
-        if (!disputed) mat.color.set(colors.get(p.id)!);
+        if (!disputed) mat.color.set(colors.get(colorId)!);
         m.set(p.id, mat);
       } else if (style.antique) {
         const mat = antiqueSlabMaterial({ height: world.height, disputed, mask: landMaskTexture(world.countries.flatMap((c) => c.polys)) });
-        mat.color.set(colors.get(p.id)!);
+        mat.color.set(colors.get(colorId)!);
         m.set(p.id, mat);
       } else if (disputed) m.set(p.id, hatchedMaterial());
-      else m.set(p.id, new THREE.MeshStandardMaterial({ color: colors.get(p.id), roughness: 0.7, vertexColors: true }));
+      else m.set(p.id, new THREE.MeshStandardMaterial({ color: colors.get(colorId), roughness: 0.7, vertexColors: true }));
     }
     return m;
   }, [pieces, colors, style, world]);
   // Name of the last placed country; click → country card, click elsewhere → hide.
+  // A short click that misses every piece also folds the open world-puzzle stack.
   const [label, setLabel] = useState<string | null>(null);
+  const pieceHit = useRef(false);
+  const closeRef = useRef<() => void>(() => {});
   useEffect(() => {
     const el = gl.domElement;
     let down: [number, number] | null = null;
-    const pd = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
+    let armed = false;
+    // Capture runs before a piece can stop the event, so an empty click and a piece click are both recorded.
+    const pd = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      down = [e.clientX, e.clientY];
+      armed = true;
+    };
     const click = (e: MouseEvent) => {
       if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6 && !drag.current) setLabel(null);
+      down = null;
     };
-    el.addEventListener('pointerdown', pd);
+    const up = (e: PointerEvent) => {
+      const start = armed ? down : null;
+      armed = false;
+      const hit = pieceHit.current;
+      pieceHit.current = false;
+      if (!start || hit || drag.current) return;
+      if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6) closeRef.current();
+    };
+    el.addEventListener('pointerdown', pd, true);
     el.addEventListener('click', click);
-    return () => { el.removeEventListener('pointerdown', pd); el.removeEventListener('click', click); };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      el.removeEventListener('pointerdown', pd, true);
+      el.removeEventListener('click', click);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
   }, [gl]);
   const labelPiece = label ? pieces.find((p) => p.id === label) : null;
-  const labelName = label ? (countries[label]?.name[lang] ?? disputed[label]?.name?.[lang] ?? label) : '';
+  const labelName = labelPiece
+    ? (labelPiece.label?.[lang] ?? countries[label!]?.name[lang] ?? disputed[label!]?.name?.[lang] ?? label)
+    : '';
 
   const slotMaterial = useMemo(
     () => (style.realistic ? crystalBaseMaterial() : style.antique ? plasterMaterial() : new THREE.MeshStandardMaterial({ color: '#16213a', roughness: 0.95, transparent: true, opacity: 0.85 })),
@@ -145,11 +210,41 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
   const runtimes = useMemo(() => {
     const order = pieces.map((_, i) => i).sort(() => Math.random() - 0.5);
     const now = performance.now() / 1000;
-    return new Map<string, Runtime>(pieces.map((p, i) => [p.id, {
-      piece: p, body: null, collider: null, mesh: null, slot: order[i], mode: 'fly', t0: now,
-      homeInv: homeFrameInverse(p.home), ballR: 0.05, near: false, scale: 1, snapTime: 0.22,
+    const map = new Map<string, Runtime>(pieces.map((p, i) => [p.id, {
+      piece: p, body: null, collider: null, mesh: null, slot: order[i], mode: worldMode ? 'burst' : 'fly', t0: now,
+      homeInv: homeFrameInverse(p.home), ballR: 0.05, near: false, twist: 0, showSlot: false, scale: 1, snapTime: 0.22,
+      delay: 0, yaw: 0, kick: _zeroKick, batchSlot: 0, pileIndex: i, opening: false,
     }]));
-  }, [pieces]);
+    if (difficulty === 'hard' && !worldMode) {
+      for (const rt of map.values()) rt.twist = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.5);
+    }
+    if (worldMode) {
+      const batch = (typeof window !== 'undefined' && window.innerWidth >= window.innerHeight) ? BATCH_DESK : BATCH_PHONE;
+      const ids = pieces.map((p) => p.id);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+      }
+      ids.forEach((id, i) => {
+        const rt = map.get(id)!;
+        const home = rt.piece.home;
+        const n = home.clone().normalize();
+        const kick = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+        kick.addScaledVector(n, -kick.dot(n));
+        if (kick.lengthSq() > 1e-6) kick.normalize().multiplyScalar(0.1 + Math.random() * 0.08);
+        rt.kick = kick;
+        rt.yaw = (Math.random() - 0.5) * 1.2;
+        rt.delay = 0.62 + Math.random() * 0.32;
+        rt.pileIndex = i;
+        rt.batchSlot = i % batch;
+        rt.opening = false;
+        rt.slot = i;
+      });
+      (map as unknown as { order: string[]; batch: number }).order = ids;
+      (map as unknown as { order: string[]; batch: number }).batch = batch;
+    }
+    return map;
+  }, [pieces, difficulty, worldMode]);
 
   const initialVel = useMemo(() => {
     const toCam = camera.position.clone().normalize();
@@ -166,15 +261,54 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
   if (import.meta.env.DEV) (window as unknown as { __puzzle: unknown }).__puzzle = { runtimes, camera, size };
 
   useEffect(() => {
-    onInit(pieces.map((p) => p.id));
-    sfx.scatter();
-  }, [pieces, onInit]);
+    onInit({
+      ids: pieces.map((p) => p.id),
+      covers: Object.fromEntries(pieces.map((p) => [p.id, p.covers])),
+      pulse: built.pulse,
+    });
+    if (!worldMode) sfx.scatter();
+  }, [pieces, built.pulse, onInit, worldMode]);
+
+  const burstPlayed = useRef(false);
+  const openRef = useRef(-1);
+  const settleBatch = (batchIndex: number, opening: boolean, t: number) => {
+    const extra = runtimes as unknown as { order: string[]; batch: number };
+    const size = extra.batch;
+    const from = batchIndex * size;
+    for (let i = 0; i < size && from + i < extra.order.length; i++) {
+      const rt = runtimes.get(extra.order[from + i]);
+      if (!rt || rt.mode === 'done' || rt.mode === 'snap' || rt.mode === 'drag' || rt.mode === 'burst') continue;
+      rt.opening = opening;
+      rt.mode = 'deal';
+      rt.t0 = t;
+    }
+  };
+  const closeBatch = () => {
+    if (!worldMode || openRef.current < 0) return;
+    settleBatch(openRef.current, false, performance.now() / 1000);
+    openRef.current = -1;
+    onBatch?.(0, 0);
+    sfx.deal();
+  };
+  closeRef.current = closeBatch;
+  const openBatch = (index: number) => {
+    const extra = runtimes as unknown as { order: string[]; batch: number };
+    const total = Math.ceil(extra.order.length / extra.batch);
+    if (index < 0 || index >= total || index === openRef.current) return;
+    const t = performance.now() / 1000;
+    if (openRef.current >= 0) settleBatch(openRef.current, false, t);
+    openRef.current = index;
+    settleBatch(index, true, t);
+    onBatch?.(index + 1, total);
+    sfx.deal();
+  };
 
   // Camera glides to Europe at a distance that fits the screen.
   const camTween = useRef<{ from: THREE.Vector3; t: number } | null>(null);
   useEffect(() => { camTween.current = { from: camera.position.clone(), t: 0 }; }, [camera]);
 
   const drag = useRef<{ id: string; pointerId: number; x: number; y: number; touch: boolean } | null>(null);
+  const slotRefs = useRef(new Map<string, THREE.Mesh>());
 
   // Hint: a random piece from the tray flies into its place by itself.
   useEffect(() => {
@@ -191,9 +325,14 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
   }, [hint, runtimes]);
 
   const startDrag = (id: string) => (e: ThreeEvent<PointerEvent>) => {
-    const rt = runtimes.get(id);
-    if (!rt?.body || drag.current || rt.mode === 'snap' || rt.mode === 'done') return;
+    pieceHit.current = true;
     e.stopPropagation();
+    const rt = runtimes.get(id);
+    if (!rt?.body || drag.current || rt.mode === 'snap' || rt.mode === 'done' || rt.mode === 'burst' || rt.mode === 'deal') return;
+    if (worldMode && rt.mode === 'pile') {
+      openBatch(Math.floor(rt.pileIndex / (runtimes as unknown as { batch: number }).batch));
+      return;
+    }
     if (controls) controls.enabled = false;
     drag.current = { id, pointerId: e.pointerId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, touch: e.pointerType !== 'mouse' };
     rt.mode = 'drag';
@@ -220,6 +359,9 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
       if (rt.near) {
         rt.mode = 'snap';
         rt.t0 = performance.now() / 1000;
+      } else if (worldMode) {
+        rt.mode = 'park';
+        sfx.miss();
       } else {
         rt.mode = 'park';
         rt.body.setBodyType(DYNAMIC as never, true);
@@ -239,18 +381,50 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
     };
   }, [runtimes, controls, gl]);
 
+  // Hard mode: wheel or the on-screen buttons twist the piece that is being held.
+  useEffect(() => {
+    const el = gl.domElement;
+    const apply = (delta: number) => {
+      const d = drag.current;
+      if (!d || difficulty !== 'hard') return;
+      const rt = runtimes.get(d.id);
+      if (rt && rt.mode === 'drag') rt.twist += delta;
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!drag.current || difficulty !== 'hard') return;
+      e.preventDefault();
+      apply(Math.sign(e.deltaY) * 0.14);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'q' || e.key === 'Q' || e.key === '[') apply(-0.32);
+      else if (e.key === 'e' || e.key === 'E' || e.key === ']') apply(0.32);
+    };
+    const spin = (e: Event) => apply((e as CustomEvent<number>).detail);
+    el.addEventListener('wheel', wheel, { passive: false });
+    window.addEventListener('keydown', key);
+    window.addEventListener(PIECE_ROTATE, spin);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener(PIECE_ROTATE, spin);
+    };
+  }, [gl, runtimes, difficulty]);
+
+  useEffect(() => () => { view.focus.set(0, 0, 0); }, []);
+
   useFrame((_, dt) => {
     const now = performance.now() / 1000;
     const aspect = size.width / size.height;
+    // Zoom toward the piles. Held at the origin while the opening glide is still running.
+    tableFocus(view.dist, worldMode && !camTween.current, view.focus);
 
     // Camera glide.
     const tw = camTween.current;
     if (tw) {
       tw.t = Math.min(1, tw.t + dt / 1.4);
       const k = tw.t * tw.t * (3 - 2 * tw.t);
-      const dist = THREE.MathUtils.lerp(tw.from.length(), puzzleCameraDistance(aspect), k);
-      const aim = lonLatToVec3(17, puzzleAimLat(aspect)).normalize();
-      _v.copy(tw.from).normalize().lerp(aim, k).normalize().multiplyScalar(dist);
+      const dist = THREE.MathUtils.lerp(tw.from.length(), worldMode ? WORLD_DIST : puzzleCameraDistance(aspect, frame.w, frame.h), k);
+      _v.copy(tw.from).normalize().lerp(worldMode ? WORLD_AIM : frame.aim, k).normalize().multiplyScalar(dist);
       camera.position.copy(_v);
       camera.lookAt(0, 0, 0);
       controls?.update();
@@ -265,6 +439,7 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
     _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
     _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
     _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    _toCam.copy(_fwd).negate();
     const slotR = layout.r * hh;
 
     // Pointer → world.
@@ -290,28 +465,62 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
       // Same turn as the piece's place on the globe as seen now (the globe leans), plus the rocking tilt in screen space.
       _hq.setFromUnitVectors(_hv.copy(piece.home).normalize(), _cv.copy(camera.position).normalize());
       _cq.copy(camera.quaternion).multiply(_tilt).multiply(_q.copy(camera.quaternion).invert());
-      const parkQuat = _q2.copy(_cq).multiply(_hq);
+      _spin.setFromAxisAngle(_hv.copy(piece.home).normalize(), rt.twist);
+      const parkQuat = _q2.copy(_cq).multiply(_hq).multiply(_spin);
 
       if (rt.mode === 'drag') {
         let targetPos: THREE.Vector3, targetQuat: THREE.Quaternion, targetScale: number;
         rt.near = false;
-        if (hit) {
+        let tableCloser = false;
+        if (worldMode) {
+          worldUp(_w);
+          roomToWorld(0, TABLE_TOP, 0, _table);
+          _plane.setFromNormalAndCoplanarPoint(_w, _table);
+          if (_ray.ray.intersectPlane(_plane, _table)) {
+            const along = _w.copy(_table).sub(_ray.ray.origin).dot(_ray.ray.direction);
+            const sphereAlong = hit ? _v.copy(hit).sub(_ray.ray.origin).dot(_ray.ray.direction) : Infinity;
+            tableCloser = along > 0.05 && along < sphereAlong;
+            if (tableCloser) planePoint.copy(_table);
+          }
+        }
+        if (hit && !tableCloser) {
           const n = hit.clone().normalize();
           // Magnet: close enough on screen → the piece jumps into its place.
           const a = _v.copy(piece.home).project(camera);
           const b = _w.copy(n).multiplyScalar(piece.home.length()).project(camera);
           const px = Math.hypot((a.x - b.x) * size.width, (a.y - b.y) * size.height) / 2;
           const screenR = (piece.radius / (camDist - 1)) * (size.height / 2) / HALF_FOV_TAN;
-          rt.near = px < Math.max(d!.touch ? 34 : 26, Math.min(70, screenR * 0.35));
+          const grip = (d!.touch ? 34 : 26) * (difficulty === 'easy' ? 1.35 : difficulty === 'hard' ? 0.85 : 1);
+          const magnet = Math.max(grip, Math.min(70, screenR * 0.35));
+          const twistNow = Math.atan2(Math.sin(rt.twist), Math.cos(rt.twist));
+          rt.near = px < magnet && (difficulty !== 'hard' || Math.abs(twistNow) < 0.45);
+          rt.showSlot = px < magnet * (difficulty === 'hard' ? 1.7 : 3.4);
           if (rt.near) {
             targetPos = piece.home.clone().multiplyScalar(1.004);
             targetQuat = new THREE.Quaternion();
           } else {
-            targetQuat = new THREE.Quaternion().setFromUnitVectors(_w.copy(piece.home).normalize(), n);
+            _w.copy(piece.home).normalize();
+            targetQuat = new THREE.Quaternion().setFromUnitVectors(_w, n);
+            targetQuat.multiply(_spin.setFromAxisAngle(_w, rt.twist));
             targetPos = n.multiplyScalar(piece.home.length() + 0.025);
           }
           targetScale = 1;
+        } else if (worldMode) {
+          rt.showSlot = false;
+          worldUp(_w);
+          roomToWorld(0, TABLE_TOP, 0, planePoint);
+          _plane.setFromNormalAndCoplanarPoint(_w, planePoint);
+          if (_ray.ray.intersectPlane(_plane, planePoint)) {
+            planePoint.addScaledVector(_w, d!.touch ? 0.18 : 0.07);
+            // A straight-on camera looks along the desk, so lift the card up the screen or half of it sinks into the wood.
+            const upright = 1 - Math.abs(_toCam.dot(_w));
+            planePoint.addScaledVector(_up, (d!.touch ? 0.34 : 0.28) * upright);
+          }
+          targetPos = planePoint;
+          targetQuat = faceCamera(piece.home, rt.yaw, _toCam, _q2);
+          targetScale = tableScale(piece.radius, true);
         } else {
+          rt.showSlot = false;
           targetPos = planePoint;
           targetQuat = parkQuat.clone();
           targetScale = parkScale;
@@ -324,6 +533,20 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
         _q.set(r.x, r.y, r.z, r.w).slerp(targetQuat, k);
         body.setNextKinematicRotation(_q);
         rt.scale = THREE.MathUtils.lerp(rt.scale, targetScale, k);
+        mesh.scale.setScalar(rt.scale);
+        continue;
+      }
+
+      if (worldMode && (rt.mode === 'burst' || rt.mode === 'pile' || rt.mode === 'deal' || rt.mode === 'park')) {
+        const extra = runtimes as unknown as { batch: number; order: string[] };
+        const motion = tableMotion({
+          mode: rt.mode as 'burst' | 'pile' | 'deal' | 'park', t0: rt.t0, delay: rt.delay, yaw: rt.yaw,
+          batchSlot: rt.batchSlot, pileIndex: rt.pileIndex, opening: rt.opening, kick: rt.kick, home: piece.home, radius: piece.radius,
+        }, now, extra.batch, extra.order.length, aspect, world.height + 0.012, _v, _q, _right, _up, _fwd, camera.position, camera.position.length());
+        if (motion.next) rt.mode = motion.next;
+        body.setNextKinematicTranslation(_v);
+        body.setNextKinematicRotation(_q);
+        rt.scale = motion.scale;
         mesh.scale.setScalar(rt.scale);
         continue;
       }
@@ -386,6 +609,19 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
         rt.ballR = wantR;
       }
     }
+
+    for (const [id, mesh] of slotRefs.current) {
+      const rt = runtimes.get(id);
+      const vis = (!worldMode && difficulty === 'easy') || (!!rt && rt.mode === 'drag' && rt.showSlot);
+      if (mesh.visible !== vis) mesh.visible = vis;
+    }
+
+    if (worldMode) {
+      if (!burstPlayed.current) {
+        const started = runtimes.values().next().value?.t0 ?? now;
+        if (now - started > 0.55) { burstPlayed.current = true; sfx.burst(); }
+      }
+    }
   });
 
   // Dark translucent backing behind the trays, so pieces don't blend into the map.
@@ -410,16 +646,28 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
 
   return (
     <>
-      <mesh ref={tray} geometry={trayGeometry} material={trayMaterial} raycast={() => null} renderOrder={1} />
+      {!worldMode && <mesh ref={tray} geometry={trayGeometry} material={trayMaterial} raycast={() => null} renderOrder={1} />}
       {remaining.map((p) => (
-        <mesh key={`slot-${p.id}`} geometry={p.slot} material={slotMaterial} raycast={() => null} />
+        <mesh
+          key={`slot-${p.id}`}
+          geometry={p.slot}
+          material={slotMaterial}
+          visible={difficulty === 'easy'}
+          renderOrder={2}
+          ref={(m) => { if (m) slotRefs.current.set(p.id, m); else slotRefs.current.delete(p.id); }}
+          raycast={() => null}
+        />
       ))}
       {remaining.filter((p) => p.rest).map((p) => (
         <mesh key={`rest-${p.id}`} geometry={p.rest!} material={materials.get(p.id)} raycast={() => null} />
       ))}
       {labelPiece && (
         <Html position={labelPiece.home.clone().multiplyScalar(1.01).toArray()} center zIndexRange={[20, 10]}>
-          <button key={label} className="placed-label" onClick={(e) => { e.stopPropagation(); onInfo(labelPiece.id); setLabel(null); }}>
+          <button key={label} className="placed-label" onClick={(e) => {
+            e.stopPropagation();
+            const id = labelPiece.covers.find((cid) => countries[cid] || disputed[cid]);
+            if (id) { onInfo(id); setLabel(null); }
+          }}>
             {labelName} <span aria-hidden>ⓘ</span>
           </button>
         </Html>
@@ -432,11 +680,10 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
             <RigidBody
               key={p.id}
               ref={(b) => { rt.body = b; }}
-              type="dynamic"
+              type={worldMode ? 'kinematicPosition' : 'dynamic'}
               colliders={false}
               position={p.home.toArray()}
-              linearVelocity={iv.v}
-              angularVelocity={iv.w}
+              {...(worldMode ? {} : { linearVelocity: iv.v, angularVelocity: iv.w })}
               linearDamping={1.4}
               angularDamping={2.5}
               gravityScale={0}
@@ -452,7 +699,7 @@ export default function Puzzle({ world, style, onInit, onPlaced, lang, hint, onI
                 onPointerOut={() => { if (!drag.current) gl.domElement.style.cursor = ''; }}
               >
                 {/* Invisible grab handle: small or thin pieces are easy to pick up from the tray. */}
-                <mesh visible={false} scale={p.radius * 0.75} geometry={handleGeometry} />
+                <mesh visible={false} scale={worldMode ? Math.max(0.16, p.radius * 0.75) : p.radius * 0.75} geometry={handleGeometry} />
               </mesh>
             </RigidBody>
           );

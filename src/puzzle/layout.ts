@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 /**
  * Where scattered pieces wait: a "tray" of slots along the screen edges, in camera space.
  * Units: multiples of the half-height of the view at the tray depth (so the layout is
@@ -48,18 +50,63 @@ export function trayLayout(aspect: number, n: number): TrayLayout {
 
 const TAN = Math.tan((45 / 2) * (Math.PI / 180));
 
-/** Camera distance from the globe centre so that Europe fits between the trays. */
-export function puzzleCameraDistance(aspect: number) {
-  // Europe (Iceland…Caspian, Crete…North Cape) is about 0.72 × 0.62 on the unit sphere.
-  const needW = aspect >= 1 ? 0.72 / 0.56 : 0.72 / 0.94;
-  const needH = aspect >= 1 ? 0.62 / 0.84 : 0.62 / 0.34;
-  const h = Math.max(needW / (2 * TAN * aspect), needH / (2 * TAN));
-  return 1 + h;
+export interface RegionFrame {
+  /** Globe-space direction the camera should look along. */
+  aim: THREE.Vector3;
+  /** Angular width and height of the region, radians. */
+  w: number;
+  h: number;
+}
+
+/** Camera distance so a region of angular size w × h fits between the trays. */
+export function puzzleCameraDistance(aspect: number, w: number, h: number) {
+  const needW = aspect >= 1 ? w / 0.56 : w / 0.94;
+  const needH = aspect >= 1 ? h / 0.84 : h / 0.34;
+  const dist = Math.max(needW / (2 * TAN * aspect), needH / (2 * TAN));
+  return 1 + dist;
+}
+
+/**
+ * A far camera aimed steeply down ends up under the desk (the table top is near y = -1.6).
+ * Keep the opening view above it; the player can still turn the globe afterwards.
+ */
+function aboveTheDesk(aim: THREE.Vector3) {
+  const minY = -0.22;
+  if (aim.y >= minY) return aim;
+  const h = Math.sqrt(1 - minY * minY);
+  const horiz = Math.hypot(aim.x, aim.z);
+  if (horiz < 1e-4) return aim.set(0, minY, h);
+  return aim.set((aim.x / horiz) * h, minY, (aim.z / horiz) * h);
+}
+
+/** Frame the scattered pieces. Pieces wrapped around the globe (the oceans) get the whole sphere. */
+export function frameFromPieces(pieces: { home: THREE.Vector3; radius: number }[]): RegionFrame {
+  const sum = new THREE.Vector3();
+  for (const p of pieces) sum.add(p.home);
+  const spread = pieces.length ? sum.length() / pieces.length : 0;
+  if (spread < 0.45) {
+    // A three-quarter view, not the average of pieces that cancel each other out.
+    return { aim: aboveTheDesk(new THREE.Vector3(0.22, 0.42, 0.88).normalize()), w: 2.05, h: 2.05 };
+  }
+  const aim = aboveTheDesk(sum.normalize());
+
+  const pole = new THREE.Vector3(0, 1, 0);
+  const east = new THREE.Vector3().crossVectors(pole, aim);
+  if (east.lengthSq() < 1e-6) east.set(1, 0, 0);
+  east.normalize();
+  const north = new THREE.Vector3().crossVectors(aim, east).normalize();
+  let w = 0.25, h = 0.25;
+  for (const p of pieces) {
+    const d = p.home.clone().normalize();
+    const x = d.dot(east), y = d.dot(north), z = Math.max(0.2, d.dot(aim));
+    w = Math.max(w, 2 * (Math.atan2(Math.abs(x), z) + p.radius));
+    h = Math.max(h, 2 * (Math.atan2(Math.abs(y), z) + p.radius));
+  }
+  w = Math.min(2.05, w * 1.12);
+  h = Math.min(2.05, h * 1.12);
+  return { aim, w, h };
 }
 
 /** Tray sits this far in front of the camera, as a fraction of the camera's height above the surface. */
 export const TRAY_DEPTH = 0.7;
 export const HALF_FOV_TAN = TAN;
-
-/** Latitude the puzzle camera aims at: on phones a bit north, so Europe sits between the trays. */
-export const puzzleAimLat = (aspect: number) => (aspect >= 1 ? 50 : 54);

@@ -61,6 +61,17 @@ export const sfx = {
     noise(0.7, 0.35, 300, 2400);
     tone(180, 0.5, 'sine', 0.15, 0, 60);
   },
+  /** The whole globe lifts apart and the pieces fall. Soft, not a bang. */
+  burst() {
+    noise(1.1, 0.2, 140, 700);
+    tone(70, 0.9, 'sine', 0.2, 0, 36);
+    tone(420, 0.45, 'triangle', 0.05, 0.08, 160);
+  },
+  /** The next handful of pieces slides out of the heap. */
+  deal() {
+    noise(0.25, 0.12, 500, 1800);
+    tone(360, 0.12, 'triangle', 0.06, 0, 520);
+  },
   /** A piece is picked up. */
   pick() { tone(520, 0.08, 'triangle', 0.12, 0, 700); },
   /** A piece clicks into its place. */

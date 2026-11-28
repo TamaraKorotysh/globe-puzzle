@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GlobeStyle } from './globeStyles';
@@ -15,7 +15,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D uMask;
   uniform vec3 uDeep, uShallow, uShadow, uLightDir;
-  uniform float uGlint, uRelief, uTime, uReal, uBaseGlow, uAntique;
+  uniform float uGlint, uRelief, uTime, uReal, uBaseGlow, uAntique, uBare;
   uniform sampler2D uEarth;
   varying vec3 vPos;
   ${EQ_GLSL}
@@ -80,7 +80,7 @@ const fragmentShader = /* glsl */ `
     if (uAntique > 0.5) {
       // Ivory paper sea, brown halo along the coast, engraved water-lining parallel to the shore.
       vec3 c = mix(uShallow, uDeep, aFbm(n * 4.0) * 0.9);
-      c = mix(c, uShadow, smoothstep(0.15, 1.0, m.b) * 0.6);
+      c = mix(c, uShadow, smoothstep(0.12, 0.95, m.b) * 0.75);
       float d = m.g * 7.0;
       float fd = 0.5 - abs(fract(d) - 0.5);
       float w = fwidth(d);
@@ -90,9 +90,19 @@ const fragmentShader = /* glsl */ `
       vec4 ink = graticule(n);
       c = mix(c, ink.rgb, ink.a);
       c *= 0.62 + 0.48 * max(dot(n, uLightDir), 0.0);
-      c += vec3(1.0, 0.9, 0.7) * pow(max(dot(n, Hh), 0.0), 40.0) * uGlint;
+      c += vec3(1.0, 0.95, 0.82) * varnishStreak(n, uLightDir, V) * uGlint * 1.15;
       c *= mix(0.55, 1.0, pow(max(dot(n, V), 0.0), 0.4));
-      col = mix(c, plaster(n, uLightDir), smoothstep(0.25, 0.75, m.r));
+      // Bare (the whole world has fallen off): fill the hairline gaps between countries
+      // and paint the land as blank plaster, so the political borders disappear.
+      float land = uBare > 0.5 ? smoothstep(0.22, 0.55, m.g) : smoothstep(0.25, 0.75, m.r);
+      // Whole-world scatter: smooth plaster. The voronoi cracks read as a cell grid over land and sea.
+      vec3 body = plaster(n, uLightDir, uBare > 0.5 ? 0.0 : 1.0);
+      if (uBare > 0.5) {
+        vec4 ink2 = graticule(n);
+        body = mix(body, ink2.rgb, ink2.a);
+        body *= 0.62 + 0.48 * max(dot(n, uLightDir), 0.0);
+      }
+      col = mix(c, body, land);
     }
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
@@ -104,10 +114,12 @@ interface Props {
   lightDir: THREE.Vector3;
   onPointerOver?: (e: ThreeEvent<PointerEvent>) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
+  /** Land is blank plaster: the countries have left the globe. */
+  bare?: boolean;
 }
 
 /** Ocean sphere: sea-floor relief seen through the water, coastal shadows and a sun glint. */
-export default function Ocean({ style, mask, lightDir, onPointerOver, onClick }: Props) {
+export default function Ocean({ style, mask, lightDir, onPointerOver, onClick, bare = false }: Props) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -124,12 +136,14 @@ export default function Ocean({ style, mask, lightDir, onPointerOver, onClick }:
           uTime: shared.uTime,
           uReal: { value: style.realistic ? 1 : 0 },
           uAntique: { value: style.antique ? 1 : 0 },
+          uBare: { value: bare ? 1 : 0 },
           uEarth: { value: earthTexture() },
           uBaseGlow: shared.uBaseGlow,
         },
       }),
     [style, mask, lightDir],
   );
+  useEffect(() => { material.uniforms.uBare.value = bare ? 1 : 0; }, [material, bare]);
   useFrame(({ clock }) => { if (!style.realistic) shared.uTime.value = clock.elapsedTime; });
   return (
     <mesh

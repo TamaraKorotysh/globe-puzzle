@@ -1,7 +1,5 @@
 [
-  { "id": "pacific-n", "rank": 1, "lonLat": [-150, 27], "name": { "ru": "Тихий океан", "en": "Pacific Ocean" } },
-  { "id": "pacific-s", "rank": 1, "lonLat": [-118, -22], "name": { "ru": "Тихий океан", "en": "Pacific Ocean" } },
-  { "id": "pacific-w", "rank": 1, "lonLat": [165, 22], "name": { "ru": "Тихий океан", "en": "Pacific Ocean" } },
+  { "id": "pacific", "rank": 1, "lonLat": [-150, 0], "name": { "ru": "Тихий океан", "en": "Pacific Ocean" } },
   { "id": "atlantic-n", "rank": 1, "lonLat": [-40, 32], "name": { "ru": "Атлантический океан", "en": "Atlantic Ocean" } },
   { "id": "atlantic-s", "rank": 1, "lonLat": [-18, -22], "name": { "ru": "Атлантический океан", "en": "Atlantic Ocean" } },
   { "id": "indian", "rank": 1, "lonLat": [78, -22], "name": { "ru": "Индийский океан", "en": "Indian Ocean" } },

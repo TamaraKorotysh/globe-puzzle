@@ -7,8 +7,8 @@ import type { GlobeStyle } from './globeStyles';
 /** Just above the ocean, below the country slabs (they hide any bit that touches land). */
 const R = 1.0012;
 /** Half-width of the line and length of the arrowhead (globe radius = 1). */
-const HALF_W = 0.0055;
-const HEAD = 0.05;
+const HALF_W = 0.0034;
+const HEAD = 0.036;
 
 /** All currents as one ribbon mesh: a dashed band that flows along the current, ending in an arrowhead. */
 function buildGeometry() {
@@ -25,7 +25,7 @@ function buildGeometry() {
       t.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
       side.crossVectors(p, t).normalize();
       const left = total - arc[i];
-      const hw = left < HEAD ? HALF_W * 2.4 * (left / HEAD) : HALF_W * Math.min(1, 0.4 + arc[i] / 0.05);
+      const hw = left < HEAD ? HALF_W * 1.55 * (left / HEAD) : HALF_W * Math.min(1, 0.4 + arc[i] / 0.05);
       for (const k of [-1, 1]) {
         pos.push(p.x + side.x * hw * k, p.y + side.y * hw * k, p.z + side.z * hw * k);
         s.push(arc[i]); v.push(k); len.push(total); warm.push(c.warm ? 1 : 0);

@@ -4,10 +4,15 @@ import * as THREE from 'three';
 
 /** Earth's axial tilt: the globe leans like a real desk globe (north pole to the right). */
 export const TILT = THREE.MathUtils.degToRad(23.44);
-const PHI_MIN = THREE.MathUtils.degToRad(-35);
-const PHI_MAX = THREE.MathUtils.degToRad(70);
+/** Almost pole to pole. Exactly ±90° makes the spin angle undefined, so stop a degree short. */
+const PHI_MIN = -Math.PI / 2 + 0.02;
+const PHI_MAX = Math.PI / 2 - 0.02;
 const MIN_DIST = 1.25;
-const MAX_DIST = 5;
+const MAX_DIST = 5.6;
+/** Globe axis in room space: north leans to the right by TILT. The orbit plane contains this axis, so both poles can face the camera. */
+const AXIS = new THREE.Vector3(Math.sin(TILT), Math.cos(TILT), 0);
+const _orbit = new THREE.Vector3();
+const _focus = new THREE.Vector3();
 
 const _Y = new THREE.Vector3(0, 1, 0);
 const _Z = new THREE.Vector3(0, 0, 1);
@@ -22,7 +27,8 @@ const _v = new THREE.Vector3();
  * theta, and the camera rides along — so the room looks still and the globe turns.
  * room → globe coordinates: M(theta) = Ry(theta) · Rz(TILT).
  */
-export const view = { theta: 0, phi: 0.15, dist: 2.9, frame: new THREE.Quaternion(), shift: 0 };
+/** `focus` is a room-space point the camera orbits (the origin, unless a puzzle zooms toward the table). */
+export const view = { theta: 0, phi: 0.15, dist: 2.9, frame: new THREE.Quaternion(), shift: 0, focus: new THREE.Vector3() };
 // Dev only: automated checks read and set the view here.
 if (import.meta.env.DEV) (window as unknown as { __view: typeof view }).__view = view;
 
@@ -30,13 +36,18 @@ function frameOf(theta: number, out: THREE.Quaternion) {
   return out.setFromAxisAngle(_Y, theta).multiply(qTilt);
 }
 
+/** Where the camera sits in room space for a given elevation. phi = 0 is the front, +π/2 the north pole, −π/2 the south pole. */
+function orbitPoint(phi: number, dist: number, out: THREE.Vector3) {
+  return out.set(0, 0, Math.cos(phi)).addScaledVector(AXIS, Math.sin(phi)).multiplyScalar(dist);
+}
+
 /** Angles (theta, phi) that put the globe-space direction t straight in front of the camera. */
 function anglesFacing(t: THREE.Vector3) {
   const rho = Math.hypot(t.x, t.z);
-  const alpha = Math.atan2(t.x, t.z);
-  const theta = alpha - Math.asin(THREE.MathUtils.clamp((-t.y * Math.tan(TILT)) / Math.max(rho, 1e-6), -1, 1));
+  const theta = rho < 1e-3 ? view.theta : Math.atan2(t.x, t.z);
   _v.copy(t).applyQuaternion(_q.setFromAxisAngle(_Y, -theta)).applyQuaternion(qTiltInv);
-  return { theta, phi: Math.asin(THREE.MathUtils.clamp(_v.y, -1, 1)) };
+  const phi = Math.atan2(AXIS.dot(_v), _v.z);
+  return { theta, phi };
 }
 
 interface Props {
@@ -63,14 +74,22 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
     const st = { enabled: true, vTheta: 0, vPhi: 0, dragging: false };
     const apply = () => {
       frameOf(view.theta, view.frame);
-      cam.position.set(0, Math.sin(view.phi), Math.cos(view.phi)).multiplyScalar(view.dist).applyQuaternion(view.frame);
+      view.phi = THREE.MathUtils.clamp(view.phi, PHI_MIN, PHI_MAX);
+      orbitPoint(view.phi, view.dist, _orbit).add(view.focus).applyQuaternion(view.frame);
+      cam.position.copy(_orbit);
       cam.up.copy(_Y).applyQuaternion(view.frame);
-      cam.lookAt(0, 0, 0);
+      cam.lookAt(_focus.copy(view.focus).applyQuaternion(view.frame));
     };
     /** Read angles back from wherever code put the camera, then snap to the tilted frame. */
     const update = () => {
-      view.dist = THREE.MathUtils.clamp(cam.position.length(), MIN_DIST, MAX_DIST);
-      const a = anglesFacing(_v.copy(cam.position).normalize());
+      _v.copy(cam.position);
+      if (view.focus.lengthSq() > 1e-8) {
+        _q.copy(view.frame).invert();
+        _orbit.copy(cam.position).applyQuaternion(_q).sub(view.focus);
+        _v.copy(_orbit).applyQuaternion(view.frame);
+      }
+      view.dist = THREE.MathUtils.clamp(_v.length(), MIN_DIST, MAX_DIST);
+      const a = anglesFacing(_v.normalize());
       view.theta = a.theta;
       view.phi = THREE.MathUtils.clamp(a.phi, PHI_MIN, PHI_MAX);
       apply();
@@ -160,8 +179,10 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
       view.phi = THREE.MathUtils.clamp(view.phi + st.vPhi, PHI_MIN, PHI_MAX);
       if (autoRotate) view.theta -= dt * 0.06;
     }
-    // Desk-globe framing: shift the picture up so the stand shows, fading out when zoomed in.
-    const target = stand ? 0.085 * THREE.MathUtils.smoothstep(view.dist, 2.0, 3.4) : 0;
+    // Desk-globe framing: shift the picture up so the stand shows. Drop that shift near either pole,
+    // or the pole slides off the bottom of the picture.
+    const level = Math.max(0, Math.cos(view.phi));
+    const target = stand ? 0.085 * THREE.MathUtils.smoothstep(view.dist, 2.0, 3.4) * level : 0;
     view.shift += (target - view.shift) * Math.min(1, dt * 4);
     // setViewOffset also sets the aspect from its full size, so pass the real aspect.
     const { width, height } = get().size;

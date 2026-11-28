@@ -20,11 +20,21 @@ export const ANTIQUE_GLSL = /* glsl */ `
     float grain = aNoise(n * 900.0) * 0.5 + aNoise(n * 260.0) * 0.5;
     float cloudy = aFbm(n * 7.0);
     col *= 0.9 + 0.16 * cloudy + 0.07 * (grain - 0.5);
-    float stain = smoothstep(0.58, 0.82, aFbm(n * 3.2 + 5.0));
-    col = mix(col, col * vec3(0.78, 0.62, 0.42), stain * 0.55);
-    float fox = smoothstep(0.78, 0.9, aNoise(n * 38.0 + 2.0));
-    col = mix(col, col * vec3(0.72, 0.52, 0.34), fox * 0.35);
-    return mix(col, col * vec3(1.0, 0.9, 0.68), 0.35);
+    float stain = smoothstep(0.52, 0.78, aFbm(n * 2.1 + 5.0));
+    col = mix(col, col * vec3(0.72, 0.55, 0.36), stain * 0.62);
+    float fox = smoothstep(0.62, 0.84, aNoise(n * 14.0 + 2.0));
+    col = mix(col, col * vec3(0.62, 0.42, 0.26), fox * 0.5);
+    return mix(col, col * vec3(1.0, 0.9, 0.68), 0.28);
+  }
+
+  /** Long thin varnish streak along a parallel. ax wide, ay narrow. */
+  float varnishStreak(vec3 n, vec3 L, vec3 V) {
+    vec3 H = normalize(L + V);
+    vec3 up = abs(n.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+    vec3 T = normalize(cross(up, n));
+    float ht = dot(H, T);
+    float hb = dot(H, cross(n, T));
+    return exp(-(ht * ht / 0.9 + hb * hb / 0.0022));
   }
 
   /** Ink line mask for a coordinate in degrees, lines every 'step' degrees. */
@@ -53,21 +63,27 @@ export const ANTIQUE_GLSL = /* glsl */ `
     return ink;
   }
 
-  /** Bare plaster sphere under the paper gores: off-white, crackled, slightly dusty. */
-  vec3 plaster(vec3 n, vec3 L) {
-    vec3 q = n * 30.0;
-    vec3 ip = floor(q), fp = fract(q);
-    float f1 = 8.0, f2 = 8.0;
-    for (int z = -1; z <= 1; z++)
-    for (int y = -1; y <= 1; y++)
-    for (int x = -1; x <= 1; x++) {
-      vec3 o = vec3(float(x), float(y), float(z));
-      vec3 h = vec3(aHash(ip + o), aHash(ip + o + 7.1), aHash(ip + o + 13.7));
-      vec3 d = o + h - fp;
-      float dd = dot(d, d);
-      if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+  /**
+   * Bare plaster: off-white, slightly dusty. cracks > 0.5 draws the voronoi cell edges
+   * (the crackle on an empty puzzle socket). The whole-world base passes 0, so only the fill remains.
+   */
+  vec3 plaster(vec3 n, vec3 L, float cracks) {
+    float crack = 0.0;
+    if (cracks > 0.5) {
+      vec3 q = n * 30.0;
+      vec3 ip = floor(q), fp = fract(q);
+      float f1 = 8.0, f2 = 8.0;
+      for (int z = -1; z <= 1; z++)
+      for (int y = -1; y <= 1; y++)
+      for (int x = -1; x <= 1; x++) {
+        vec3 o = vec3(float(x), float(y), float(z));
+        vec3 h = vec3(aHash(ip + o), aHash(ip + o + 7.1), aHash(ip + o + 13.7));
+        vec3 d = o + h - fp;
+        float dd = dot(d, d);
+        if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+      }
+      crack = 1.0 - smoothstep(0.0, 0.05, sqrt(f2) - sqrt(f1));
     }
-    float crack = 1.0 - smoothstep(0.0, 0.05, sqrt(f2) - sqrt(f1));
     vec3 col = vec3(0.86, 0.81, 0.7) * (0.9 + 0.15 * aFbm(n * 18.0));
     col = mix(col, vec3(0.42, 0.33, 0.22), crack * 0.7);
     return col * (0.55 + 0.5 * max(dot(n, L), 0.0));
@@ -81,7 +97,7 @@ interface SlabOpts { height: number; mask: THREE.Texture; disputed?: boolean }
  */
 export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
-  const uniforms = { uHeight: { value: height }, uMask: { value: mask } };
+  const uniforms = { uHeight: { value: height }, uMask: { value: mask }, uLightDir: shared.uLightDir };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -95,6 +111,7 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
       .replace('#include <common>', `#include <common>
         uniform float uHeight;
         uniform sampler2D uMask;
+        uniform vec3 uLightDir;
         varying vec3 vGlobe; varying float vPart;
         ${EQ_GLSL}
         ${ANTIQUE_GLSL}`)
@@ -107,8 +124,8 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
           float wash = aFbm(gN * 22.0);
           vec3 c = mix(vec3(0.93, 0.88, 0.74), diffuse, 0.6 + 0.4 * wash);
           // Old-map shading: land darkens to deep brown towards the coast.
-          float coast = 1.0 - smoothstep(0.55, 1.0, sampleEq(uMask, eqUv(gN)).g);
-          c = mix(c, c * vec3(0.42, 0.27, 0.15), coast * 0.85);
+          float coast = 1.0 - smoothstep(0.40, 0.96, sampleEq(uMask, eqUv(gN)).g);
+          c = mix(c, c * vec3(0.30, 0.17, 0.09), coast * 0.92);
           ${disputed ? `c = vec3(0.8, 0.76, 0.66);
           c *= mix(0.7, 1.0, step(0.5, fract((vGlobe.x + vGlobe.y - vGlobe.z) * 160.0)));` : ''}
           c = agedPaper(gN, c);
@@ -126,9 +143,15 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = isTop ? 0.62 : mix(0.85, 0.3, gilt);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = gilt * 0.85;`);
+        metalnessFactor = gilt * 0.85;`)
+      .replace('#include <opaque_fragment>', `
+        if (isTop) {
+          vec3 eye = normalize(cameraPosition - gN);
+          outgoingLight += vec3(1.0, 0.93, 0.75) * varnishStreak(gN, normalize(uLightDir), eye) * 0.4;
+        }
+        #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `antiqueSlab-${disputed ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `antiqueSlab-v2-${disputed ? 1 : 0}`;
   return mat;
 }
 
@@ -147,7 +170,7 @@ export function plasterMaterial() {
       varying vec3 vPos;
       ${ANTIQUE_GLSL}
       void main() {
-        gl_FragColor = vec4(plaster(normalize(vPos), uLightDir), 1.0);
+        gl_FragColor = vec4(plaster(normalize(vPos), uLightDir, 1.0), 1.0);
         #include <colorspace_fragment>
       }`,
   });

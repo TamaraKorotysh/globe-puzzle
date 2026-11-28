@@ -19,6 +19,7 @@ import { lonLatToVec3 } from './geo/sphere';
 import { countries, isDisputedZone } from './data';
 
 const HOVER = '#ffd166';
+const _pulse = new THREE.Color(HOVER);
 const SELECTED = '#ff8c42';
 /** Pointer moving more than this many px between down and up = drag, not click. */
 const CLICK_TOLERANCE = 6;
@@ -58,6 +59,11 @@ interface Props {
   still?: boolean;
   /** Puzzle mode: no auto-rotation, no hover or country cards. */
   locked?: boolean;
+  /** Tiny countries left on the globe during a puzzle: they pulse so they don't look forgotten. */
+  pulseIds?: Set<string>;
+  /** Whole-world scatter: land is blank plaster, and the ink borders stay as the map. */
+  showBorders?: boolean;
+  bare?: boolean;
   children?: ReactNode;
 }
 
@@ -132,7 +138,7 @@ function CameraLight({ intensity = 1.6 }: { intensity?: number }) {
   return <directionalLight ref={light} intensity={intensity} />;
 }
 
-function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locked, children }: Props) {
+function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locked, pulseIds, showBorders = true, bare = false, children }: Props) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [autoRotate, setAutoRotate] = useState(!still);
   const colors = useCountryColors(world, style);
@@ -161,7 +167,21 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
       const u = mat.userData.uniforms;
       if (u?.uTint) u.uTint.value = hot ? 0.55 : isDisputedZone(id) ? 0.6 : 0.12;
     }
-  }, [materials, colors, hovered, selected]);
+  }, [materials, colors, hovered, selected, locked]);
+
+  useFrame(({ clock }) => {
+    if (!locked || !pulseIds?.size) return;
+    const k = 0.22 + 0.38 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 3));
+    for (const id of pulseIds) {
+      if (hiddenIds?.has(id)) continue;
+      const mat = materials.get(id);
+      const base = colors.get(id);
+      if (!mat || !base) continue;
+      mat.color.set(base).lerp(_pulse, k);
+      const u = mat.userData.uniforms as { uTint?: { value: number } } | undefined;
+      if (u?.uTint) u.uTint.value = 0.35 + 0.3 * Math.sin(clock.elapsedTime * 3);
+    }
+  });
 
   useEffect(() => {
     gl.domElement.style.cursor = hovered ? 'pointer' : '';
@@ -232,6 +252,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
         lightDir={sunDir}
         onPointerOver={(e) => { e.stopPropagation(); setHovered(null); }}
         onClick={handleClick(null)}
+        bare={bare}
       />
 
       {world.countries.filter((c) => !hiddenIds?.has(c.id)).map((c) => (
@@ -246,12 +267,14 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
         />
       ))}
 
-      <lineSegments geometry={world.borders} raycast={() => null}>
-        <lineBasicMaterial color={style.border} transparent opacity={style.borderOpacity} />
-      </lineSegments>
+      {showBorders && (
+        <lineSegments geometry={world.borders} raycast={() => null}>
+          <lineBasicMaterial color={style.border} transparent opacity={style.borderOpacity} />
+        </lineSegments>
+      )}
 
       {!locked && <Currents style={style} />}
-      {!locked && <Labels world={world} lang={lang} hidden={hiddenIds} seaLabels />}
+      {!locked && <Labels world={world} lang={lang} hidden={hiddenIds} seaLabels antique={!!style.antique} />}
       {children}
 
       {selectedCapital && <CapitalMarker lonLat={selectedCapital} />}
