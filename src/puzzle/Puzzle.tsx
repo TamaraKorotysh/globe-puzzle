@@ -642,14 +642,14 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     t.scale.setScalar(depth * HALF_FOV_TAN);
   });
 
-  // Whole world: a dark walnut panel with a brass rim behind the open batch, so pale pieces
+  // Whole world: a green leather blotter with a brass rim behind the open batch, so pale pieces
   // stand out against the globe and the wallpaper. Rebuilt when the batch size or screen changes.
   const panelRef = useRef<THREE.Group>(null);
   const panelKey = useRef('');
   const panelFade = useRef(0);
   const panelMats = useMemo(() => ({
-    rim: new THREE.MeshBasicMaterial({ color: '#a8823a', transparent: true, opacity: 0, depthWrite: true, toneMapped: false }),
-    body: new THREE.MeshBasicMaterial({ color: style.antique ? '#21160d' : '#0a1226', transparent: true, opacity: 0, depthWrite: true, toneMapped: false }),
+    rim: new THREE.MeshBasicMaterial({ color: '#c9a24f', transparent: true, opacity: 0, depthWrite: true, toneMapped: false }),
+    body: new THREE.MeshBasicMaterial({ color: style.antique ? '#4a6640' : '#24365c', transparent: true, opacity: 0, depthWrite: true, toneMapped: false }),
   }), [style]);
   useFrame((_, dt) => {
     const g = panelRef.current;
