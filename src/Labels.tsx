@@ -27,10 +27,27 @@ const minArea = (dist: number) => Math.pow(10, 4 + (dist - 1.3) * 1.3);
 const SEA_AREA = [0, 1e12, 1.6e6, 2e5];
 const CURRENT_AREA = 1.1e5;
 
-/** Equirectangular canvas. Width is twice the height, so one pixel is the same number of degrees either way. */
+/**
+ * Layout happens in "global pixels" of an equirectangular canvas 4096×2048 (one pixel = the same
+ * number of degrees either way). That canvas covers the whole shell and is enough from afar.
+ * Close up, a second, square canvas is painted for just the visible cap around the point under the
+ * camera, so a texel stays about one screen pixel at any zoom; the whole-shell texture hides itself there.
+ */
 const W = 4096;
 const H = 2048;
+const PX_DEG = H / 180;
+const WIN_W = 2560;
+const WIN_H = 1440;
 const DEG = Math.PI / 180;
+
+/**
+ * Fixed type steps in CSS pixels on screen. A name takes the step of its size class; if it does not fit
+ * there it may drop to the next smaller step, otherwise it is not printed. No continuous shrinking.
+ */
+const COUNTRY_STEPS = [19, 16.5, 14, 12];
+const countryStep = (area: number) => (area >= 2e6 ? 0 : area >= 4e5 ? 1 : area >= 6e4 ? 2 : 3);
+const SEA_STEPS: Record<number, number[]> = { 1: [24, 20, 16], 2: [16.5, 14], 3: [13.5, 12] };
+const CURRENT_STEPS = [12.5, 11.5];
 
 interface Item {
   id: string;
@@ -46,11 +63,21 @@ interface Item {
   /** True when this lon/lat still belongs to the feature the name is labeling. */
   contains: (lon: number, lat: number) => boolean;
   kind: 'country' | 'sea' | 'current';
+  /** Countries: places to try in order, level reading first, so a name only turns when it cannot lie flat. */
+  spots?: Spot[];
   rank: number;
   warm: boolean;
 }
 
 interface Box { lon: number; lat: number; hw: number; hh: number }
+
+interface Spot { lon: number; lat: number; theta: number; along: number; across: number }
+
+/** A label after layout: position, step size in global pixels and its look. */
+interface Placed { text: string; lon: number; lat: number; theta: number; px: number; tracking: number; look: Look }
+
+/** Close-up canvas frame: centre `c`, screen-right `e1`, screen-up `e2` (tangent), half-extents in radians. */
+interface Win { c: THREE.Vector3; e1: THREE.Vector3; e2: THREE.Vector3; rx: number; ry: number }
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FALLBACK = new THREE.Vector3(0, 0, 1);
@@ -78,12 +105,129 @@ function latToY(lat: number) {
   return ((90 - lat) / 180) * H;
 }
 
+/** One serif for every name. Georgia bold italic stays legible at the smallest step; Lora italic 400 read too thin. */
+const SERIF = 'italic 600 {px}px Georgia, "Times New Roman", serif';
+const widthCache = new Map<string, number>();
+
+const _v = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _q = new THREE.Vector3();
+const NDC = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]];
+
+/** Azimuthal-equidistant coordinates (radians) of unit vector `p` around the window centre. */
+function azimuthal(win: Pick<Win, 'c' | 'e1' | 'e2'>, p: THREE.Vector3, out: { x: number; y: number }) {
+  const g = Math.acos(THREE.MathUtils.clamp(p.dot(win.c), -1, 1));
+  const s = Math.sin(g);
+  const k = s < 1e-7 ? 1 : g / s;
+  out.x = k * p.dot(win.e1);
+  out.y = k * p.dot(win.e2);
+  return out;
+}
+
+/**
+ * Screen-aligned window on the sphere around the point under the camera: azimuthal coordinates
+ * with x along screen right, y along screen up, half-extents from the frustum corners and edges.
+ * Null when the view is so wide that the whole-shell canvas is just as sharp.
+ */
+function visibleWindow(camera: THREE.Camera, shell: number): Win | null {
+  const cam = camera.position;
+  const d = cam.length();
+  if (d <= shell * 1.001) return null;
+  const c = cam.clone().divideScalar(d);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const e2 = up.addScaledVector(c, -up.dot(c));
+  if (e2.lengthSq() < 1e-8) return null;
+  e2.normalize();
+  const e1 = new THREE.Vector3().crossVectors(e2, c).normalize();
+  const win = { c, e1, e2 };
+  const horizon = Math.acos(shell / d);
+  const az = { x: 0, y: 0 };
+  let rx = 0, ry = 0;
+  for (const [x, y] of NDC) {
+    _v.set(x, y, 0.5).unproject(camera);
+    _d.copy(_v).sub(cam).normalize();
+    const b = cam.dot(_d);
+    const disc = b * b - (d * d - shell * shell);
+    if (disc < 0) {
+      // Missed the globe: that side of the view reaches the horizon.
+      _q.copy(cam).addScaledVector(_d, -b).normalize();
+      azimuthal(win, _q, az);
+      const len = Math.hypot(az.x, az.y) || 1;
+      az.x *= horizon / len;
+      az.y *= horizon / len;
+    } else {
+      _q.copy(cam).addScaledVector(_d, -b - Math.sqrt(disc)).normalize();
+      azimuthal(win, _q, az);
+    }
+    rx = Math.max(rx, Math.abs(az.x));
+    ry = Math.max(ry, Math.abs(az.y));
+  }
+  rx = Math.min(horizon, rx * 1.12) + DEG;
+  ry = Math.min(horizon, ry * 1.12) + DEG;
+  if (Math.max(rx, ry) > 80 * DEG) return null;
+  // Portrait screens: turn the frame a quarter so the canvas's long side follows the long side of the view.
+  if (ry > rx) return { c, e1: e2.clone(), e2: e1.negate(), rx: ry, ry: rx };
+  return { c, e1, e2, rx, ry };
+}
+
+/** Window moved or zoomed enough that the sharp canvas no longer covers the view at full detail. */
+function winMoved(a: Win, b: Win) {
+  const r = Math.min(b.rx, b.ry);
+  return Math.acos(THREE.MathUtils.clamp(a.c.dot(b.c), -1, 1)) > r * 0.15
+    || a.e2.dot(b.e2) < Math.cos(4 * DEG)
+    || a.rx > b.rx * 1.12 || a.ry > b.ry * 1.12 || a.rx < b.rx * 0.85 || a.ry < b.ry * 0.85;
+}
+
+/** Spherical patch matching the window canvas, reshaped in place whenever the window moves. */
+const GRID = 48;
+function patchGeometry() {
+  const geo = new THREE.BufferGeometry();
+  const n = GRID + 1;
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * n * 3), 3));
+  const uv = new Float32Array(n * n * 2);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    uv[(j * n + i) * 2] = i / GRID;
+    uv[(j * n + i) * 2 + 1] = j / GRID;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const idx: number[] = [];
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+    idx.push(a, b, d, a, d, c);
+  }
+  geo.setIndex(idx);
+  return geo;
+}
+
+function shapePatch(geo: THREE.BufferGeometry, win: Win, radius: number) {
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const n = GRID + 1;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i / GRID * 2 - 1) * win.rx;
+    const y = (j / GRID * 2 - 1) * win.ry;
+    const g = Math.hypot(x, y);
+    const s = g < 1e-9 ? 1 : Math.sin(g) / g;
+    _v.copy(win.c).multiplyScalar(Math.cos(g)).addScaledVector(win.e1, x * s).addScaledVector(win.e2, y * s)
+      .multiplyScalar(radius);
+    pos.setXYZ(j * n + i, _v.x, _v.y, _v.z);
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
+}
+
+/** Unit vector of lon/lat in the globe's frame (lon = atan2(x, z), lat = asin(y)). */
+function unit(lon: number, lat: number, out: THREE.Vector3) {
+  const cl = Math.cos(lat * DEG);
+  return out.set(cl * Math.sin(lon * DEG), Math.sin(lat * DEG), cl * Math.cos(lon * DEG));
+}
+
 /**
  * Names printed on a clear shell just outside the globe, so they curve with the
  * parallels and the sphere itself hides whatever is on the far side.
  */
 export default function Labels({ world, lang, hidden, seaLabels, antique }: Props) {
   const camera = useThree((s) => s.camera);
+  const viewH = useThree((s) => s.size.height);
 
   const items = useMemo(() => {
     const land = landIndex(world);
@@ -95,7 +239,7 @@ export default function Labels({ world, lang, hidden, seaLabels, antique }: Prop
       list.push({
         id: c.id, name: countries[c.id].name, area: c.areaKm2,
         lon: spot.lon, lat: spot.lat, theta: spot.theta, along: spot.along, across: spot.across,
-        contains: spot.contains, kind: 'country', rank: 0, warm: false,
+        contains: spot.contains, kind: 'country', spots: spot.spots, rank: 0, warm: false,
       });
     }
     if (seaLabels) {
@@ -131,85 +275,227 @@ export default function Labels({ world, lang, hidden, seaLabels, antique }: Prop
     return list.sort((a, b) => b.area - a.area);
   }, [world, seaLabels]);
 
-  const canvas = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    return c;
-  }, []);
-  const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }, [canvas]);
-  useEffect(() => () => tex.dispose(), [tex]);
+  const radius = 1 + world.height + 0.004;
 
-  const key = useRef('');
+  const gl = useMemo(() => {
+    const make = (w: number, h: number) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return { canvas, tex };
+    };
+    const whole = make(W, H);
+    const near = make(WIN_W, WIN_H);
+    const uniforms = {
+      uC: { value: new THREE.Vector3() }, uE1: { value: new THREE.Vector3() }, uE2: { value: new THREE.Vector3() },
+      uR: { value: new THREE.Vector2() }, uWinOn: { value: 0 },
+    };
+    const wholeMat = new THREE.MeshBasicMaterial({ map: whole.tex, transparent: true, depthWrite: false, toneMapped: false });
+    // The whole-shell texture steps aside wherever the sharp close-up canvas is drawn.
+    wholeMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('void main() {', 'varying vec3 vShell;\nvoid main() {')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vShell = position;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform vec3 uC;\nuniform vec3 uE1;\nuniform vec3 uE2;\nuniform vec2 uR;\nuniform float uWinOn;\nvarying vec3 vShell;\nvoid main() {')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (uWinOn > 0.5) {
+    vec3 p = normalize(vShell);
+    float cg = dot(p, uC);
+    float g = acos(clamp(cg, -1.0, 1.0));
+    float k = g < 1e-4 ? 1.0 : g / sin(g);
+    vec2 q = k * vec2(dot(p, uE1), dot(p, uE2));
+    if (cg > 0.0 && abs(q.x) < uR.x && abs(q.y) < uR.y) discard;
+  }`);
+    };
+    const nearMat = new THREE.MeshBasicMaterial({ map: near.tex, transparent: true, depthWrite: false, toneMapped: false });
+    return { whole, near, uniforms, wholeMat, nearMat, patch: patchGeometry() };
+  }, []);
+  useEffect(() => () => {
+    gl.whole.tex.dispose(); gl.near.tex.dispose(); gl.wholeMat.dispose(); gl.nearMat.dispose(); gl.patch.dispose();
+  }, [gl]);
+
+  const nearMesh = useRef<THREE.Mesh>(null);
+  const state = useRef({ key: '', placed: [] as Placed[], wholeDirty: true, changedAt: 0, win: null as Win | null });
+  if (import.meta.env.DEV) (window as unknown as { __labels: unknown }).__labels = { state, gl };
+
   useFrame(() => {
+    const st = state.current;
     const dist = camera.position.length();
+    const fov = (camera as THREE.PerspectiveCamera).fov ?? 45;
     let hiddenKey = '';
     if (hidden) for (const id of hidden) hiddenKey += id + ',';
-    const next = `${lang}|${antique ? 1 : 0}|${Math.round(dist * 8)}|${hiddenKey}`;
-    if (next === key.current) return;
-    key.current = next;
-    paint(canvas, tex, items, dist, lang, !!antique, hidden);
+    // Sizes follow the zoom in ~7% steps, the ladder in 1/8 steps of distance.
+    const sizeStep = Math.round(Math.log(Math.max(0.05, dist - radius)) * 14);
+    const next = `${lang}|${antique ? 1 : 0}|${Math.round(dist * 8)}|${sizeStep}|${Math.round(viewH / 40)}|${hiddenKey}`;
+    const now = performance.now();
+    let relaid = false;
+    if (next !== st.key) {
+      st.key = next;
+      // Global pixels per CSS pixel of screen at the point under the camera.
+      const sd = Math.exp(sizeStep / 14);
+      const degPerCss = ((2 * sd * Math.tan((fov / 2) * DEG)) / Math.max(200, viewH)) / DEG;
+      st.placed = layout(gl.whole.canvas, items, dist, degPerCss * PX_DEG, lang, !!antique, hidden);
+      st.wholeDirty = true;
+      st.changedAt = now;
+      relaid = true;
+    }
+
+    const win = visibleWindow(camera, radius);
+    const prev = st.win;
+    const moved = !win !== !prev || (win && prev && winMoved(win, prev));
+    if (relaid || moved) {
+      st.win = win;
+      if (win) {
+        paintNear(gl.near.canvas, st.placed, win);
+        gl.near.tex.needsUpdate = true;
+        shapePatch(gl.patch, win, radius + 0.0003);
+        gl.uniforms.uC.value.copy(win.c);
+        gl.uniforms.uE1.value.copy(win.e1);
+        gl.uniforms.uE2.value.copy(win.e2);
+        gl.uniforms.uR.value.set(win.rx, win.ry);
+      }
+      gl.uniforms.uWinOn.value = win ? 1 : 0;
+      if (nearMesh.current) nearMesh.current.visible = !!win;
+    }
+    // The whole-shell canvas is big; while the close-up covers the view, repaint it only once zooming settles.
+    if (st.wholeDirty && (!win || now - st.changedAt > 350)) {
+      st.wholeDirty = false;
+      paintWhole(gl.whole.canvas, st.placed);
+      gl.whole.tex.needsUpdate = true;
+    }
   });
 
-  const radius = 1 + world.height + 0.004;
   return (
-    <mesh raycast={() => null} renderOrder={2}>
-      <sphereGeometry args={[radius, 128, 80]} />
-      <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
-    </mesh>
+    <>
+      <mesh raycast={() => null} renderOrder={2} material={gl.wholeMat}>
+        <sphereGeometry args={[radius, 128, 80]} />
+      </mesh>
+      <mesh ref={nearMesh} raycast={() => null} renderOrder={3} material={gl.nearMat} geometry={gl.patch} visible={false} frustumCulled={false} />
+    </>
   );
 }
 
-function paint(
+/** Decide which names show, where and at which step. Sizes are in global pixels (`perCss` per screen pixel). */
+function layout(
   canvas: HTMLCanvasElement,
-  tex: THREE.CanvasTexture,
   items: Item[],
   dist: number,
+  perCss: number,
   lang: Lang,
   antique: boolean,
   hidden?: Set<string>,
-) {
+): Placed[] {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, W, H);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
+  if (!ctx) return [];
   const threshold = minArea(dist);
   const boxes: Box[] = [];
+  const out: Placed[] = [];
   for (const it of items) {
     if (it.area < threshold || hidden?.has(it.id)) continue;
     const look = lookOf(it, antique);
     let text = it.name[lang];
     if (look.upper) text = text.toLocaleUpperCase(lang === 'ru' ? 'ru' : 'en');
-    const fitted = fit(ctx, text, it.lon, it.lat, it.theta, look, it.along, it.across, it.contains, it.kind);
+    const fitted = fit(ctx, text, it, look, look.steps.map((s) => s * perCss));
     if (!fitted) continue;
-    const { px, tracking, total, lon, lat } = fitted;
-    const box = bounds(lon, lat, it.theta, total, px);
+    const { px, total, track, lon, lat, theta } = fitted;
+    const box = bounds(lon, lat, theta, total, px);
     if (boxes.some((b) => overlap(b, box))) continue;
     boxes.push(box);
-    drawText(ctx, text, lon, lat, it.theta, px, tracking, look);
+    out.push({ text, lon, lat, theta, px, tracking: px * track, look });
   }
-  tex.needsUpdate = true;
+  return out;
+}
+
+function prepare(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+}
+
+function paintWhole(canvas: HTMLCanvasElement, placed: Placed[]) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  prepare(ctx, W, H);
+  const proj: Proj = {
+    w: W, h: H, wrap: W,
+    at: (lon, lat, out) => { out.x = lonToX(lon); out.y = latToY(lat); return true; },
+  };
+  for (const p of placed) drawText(ctx, p, proj);
+}
+
+function paintNear(canvas: HTMLCanvasElement, placed: Placed[], win: Win) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  prepare(ctx, WIN_W, WIN_H);
+  const sx = WIN_W / (2 * win.rx);
+  const sy = WIN_H / (2 * win.ry);
+  const cosMax = Math.cos(Math.min(Math.PI * 0.55, Math.hypot(win.rx, win.ry) + 0.25));
+  const az = { x: 0, y: 0 };
+  const p = new THREE.Vector3();
+  const proj: Proj = {
+    w: WIN_W, h: WIN_H, wrap: 0,
+    at: (lon, lat, out) => {
+      unit(lon, lat, p);
+      if (p.dot(win.c) < cosMax) return false;
+      azimuthal(win, p, az);
+      out.x = WIN_W / 2 + az.x * sx;
+      out.y = WIN_H / 2 - az.y * sy;
+      return true;
+    },
+  };
+  for (const pl of placed) {
+    if (unit(pl.lon, pl.lat, p).dot(win.c) < cosMax) continue;
+    // Skip names whose whole run stays outside the frame.
+    const reach = ((pl.px * (pl.text.length * 0.7 + 1)) / PX_DEG) * DEG;
+    azimuthal(win, p, az);
+    if (Math.abs(az.x) > win.rx + reach || Math.abs(az.y) > win.ry + reach) continue;
+    drawText(ctx, pl, proj);
+  }
+}
+
+/** Canvas mapping: lon/lat → canvas pixels (false when the point is off this canvas's hemisphere). */
+interface Proj {
+  at: (lon: number, lat: number, out: { x: number; y: number }) => boolean;
+  w: number;
+  h: number;
+  /** Canvas width to repeat glyphs across the antimeridian, 0 for none. */
+  wrap: number;
 }
 
 function fontOf(px: number, antique: boolean, kind: Item['kind']) {
-  if (antique || kind !== 'country') return `italic 600 ${px}px Georgia, "Times New Roman", serif`;
+  if (antique || kind !== 'country') return SERIF.replace('{px}', String(px));
   return `700 ${px}px "Segoe UI", sans-serif`;
 }
 
+/** Advance of one glyph at `px`, measured once at a large size: tiny canvas fonts measure unevenly. */
+function advance(ctx: CanvasRenderingContext2D, g: string, px: number, look: Look) {
+  const k = `${look.antique ? 1 : 0}${look.kind}|${g}`;
+  let w = widthCache.get(k);
+  if (w === undefined) {
+    ctx.font = fontOf(100, look.antique, look.kind);
+    w = ctx.measureText(g).width;
+    widthCache.set(k, w);
+  }
+  return (w * px) / 100;
+}
+
 function lookOf(it: Item, antique: boolean) {
+  const steps = it.kind === 'sea' ? SEA_STEPS[it.rank] ?? SEA_STEPS[3]
+    : it.kind === 'current' ? CURRENT_STEPS
+      : COUNTRY_STEPS.slice(countryStep(it.area));
   if (antique) {
     const ink = it.kind === 'current' ? (it.warm ? '#8a2414' : '#24456b')
       : it.kind === 'sea' && it.rank === 1 ? '#4a321b' : '#3a210f';
     return {
       ink, halo: 'rgba(243, 230, 196, 0.95)', upper: it.kind === 'sea' && it.rank === 1,
-      px: it.kind === 'sea' ? (it.rank === 1 ? 46 : it.rank === 2 ? 30 : 24) : it.kind === 'current' ? 24 : 28,
+      steps,
       tracking: it.kind === 'sea' && it.rank === 1 ? 0.2 : 0.04,
       antique: true, kind: it.kind,
     };
@@ -219,7 +505,7 @@ function lookOf(it: Item, antique: boolean) {
   return {
     ink, halo: it.kind === 'country' ? 'rgba(255,255,255,0.9)' : 'rgba(0, 12, 32, 0.9)',
     upper: it.kind === 'country' || (it.kind === 'sea' && it.rank === 1),
-    px: it.kind === 'sea' ? (it.rank === 1 ? 46 : it.rank === 2 ? 30 : 24) : it.kind === 'current' ? 24 : 26,
+    steps,
     tracking: it.kind === 'sea' && it.rank === 1 ? 0.2 : it.kind === 'country' ? 0.08 : 0.04,
     antique: false, kind: it.kind,
   };
@@ -228,45 +514,32 @@ function lookOf(it: Item, antique: boolean) {
 type Look = ReturnType<typeof lookOf>;
 
 /**
- * Shrink until the ink, including its halo, stays inside the feature.
+ * First step at which the ink, including its halo, stays inside the feature.
  * `along` / `across` are the free half-extents in degrees along the baseline and across it.
- * Returns null when even a tiny label would cross the boundary.
+ * Returns null when even the smallest allowed step would cross the boundary.
  */
-function fit(
-  ctx: CanvasRenderingContext2D, text: string,
-  lon: number, lat: number, theta: number, look: Look,
-  along: number, across: number,
-  contains: (lon: number, lat: number) => boolean,
-  kind: Item['kind'],
-) {
-  const maxLon = Math.abs(lat) > 62 ? 280 : 120;
-  const cos = Math.max(0.08, Math.abs(Math.cos(lat * DEG)));
-  let px = look.px;
-  let trackEm = look.tracking;
-  const width = () => {
-    ctx.font = fontOf(px, look.antique, look.kind);
-    let w = 0;
-    for (const g of text) w += ctx.measureText(g).width + px * trackEm;
-    return w;
-  };
-  let total = width();
-  // The centerline clearance is only a fast reject: a coast can cut the ends of a long word.
-  const overflows = () => {
-    const halfLen = total / 2 + px * 0.22;
-    const halfH = px * 0.72;
-    if ((halfLen * 180) / H > along || (halfH * 180) / H > across) return true;
-    const at = kind === 'current' ? shiftOffStroke(lon, lat, theta, px) : { lon, lat };
-    return !boxInside(contains, at.lon, at.lat, theta, halfLen, halfH);
-  };
-  const span = () => ((total * 180) / H) / cos;
-  while ((overflows() || span() > maxLon) && px > 4.5) {
-    px *= 0.86;
-    trackEm = Math.min(look.tracking, 0.04 + 0.16 * (px / look.px));
-    total = width();
+function fit(ctx: CanvasRenderingContext2D, text: string, it: Item, look: Look, sizes: number[]) {
+  const { contains, kind } = it;
+  for (const { lon, lat, theta, along, across } of it.spots ?? [it]) {
+    const maxLon = Math.abs(lat) > 62 ? 280 : 120;
+    const cos = Math.max(0.08, Math.abs(Math.cos(lat * DEG)));
+    for (let i = 0; i < sizes.length; i++) {
+      const px = sizes[i];
+      // Wide letter-spacing (ocean names) only at the full step; smaller steps close it up.
+      const track = i === 0 ? look.tracking : Math.min(look.tracking, 0.06);
+      let total = 0;
+      for (const g of text) total += advance(ctx, g, px, look) + px * track;
+      if (((total * 180) / H) / cos > maxLon) continue;
+      const halfLen = total / 2 + px * 0.22;
+      const halfH = px * 0.72;
+      // The centerline clearance is only a fast reject: a coast can cut the ends of a long word.
+      if ((halfLen * 180) / H > along || (halfH * 180) / H > across) continue;
+      const at = kind === 'current' ? shiftOffStroke(lon, lat, theta, px) : { lon, lat };
+      if (!boxInside(contains, at.lon, at.lat, theta, halfLen, halfH)) continue;
+      return { px, total, track, lon: at.lon, lat: at.lat, theta };
+    }
   }
-  if (overflows() || span() > 340) return null;
-  const at = kind === 'current' ? shiftOffStroke(lon, lat, theta, px) : { lon, lat };
-  return { px, tracking: px * trackEm, total, lon: at.lon, lat: at.lat };
+  return null;
 }
 
 /** Current names sit just beside the ribbon, still on the surface. */
@@ -436,7 +709,8 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
     if (!center || depth > center.depth) center = { lon, lat, depth };
   }
   if (!center) return null;
-  const hold: { spot: { lon: number; lat: number; theta: number; along: number; across: number; fit: number } | null } = { spot: null };
+  type Scored = Spot & { fit: number };
+  const hold: { spot: Scored | null; level: Scored | null } = { spot: null, level: null };
   const consider = (lon: number, lat: number) => {
     const room = place(inside, lon, lat, 45, 30);
     if (!room) return;
@@ -448,12 +722,15 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
     for (const o of options) {
       const fit = fittedHalf(inside, lon, lat, o.theta, o.along, o.across, aspect);
       const score = fit / (1 + dist * 1.4);
-      if (!hold.spot || score > hold.spot.fit) hold.spot = { lon, lat, theta: o.theta, along: o.along, across: o.across, fit: score };
+      const s = { lon, lat, theta: o.theta, along: o.along, across: o.across, fit: score };
+      if (!hold.spot || score > hold.spot.fit) hold.spot = s;
+      if (o.theta === 0 && fit > 0 && (!hold.level || score > hold.level.fit)) hold.level = s;
     }
   };
   for (let dy = -1.2; dy <= 1.2; dy += 0.4) for (let dx = -1.2; dx <= 1.2; dx += 0.4) consider(center.lon + dx, center.lat + dy);
   if (!hold.spot || hold.spot.fit <= 0) return null;
-  return { ...hold.spot, contains: (x: number, y: number) => inPoly(x, y, best) };
+  const spots = hold.level && hold.level !== hold.spot ? [hold.level, hold.spot] : [hold.spot];
+  return { ...hold.spot, spots, contains: (x: number, y: number) => inPoly(x, y, best) };
 }
 
 /** Largest half-height, in degrees, at which the name's rectangle stays inside. */
@@ -497,47 +774,68 @@ function overlap(a: Box, b: Box) {
   return d < a.hw + b.hw && Math.abs(a.lat - b.lat) < a.hh + b.hh;
 }
 
-function drawText(
-  ctx: CanvasRenderingContext2D, text: string, lon: number, lat: number, theta: number,
-  px: number, tracking: number, look: Look,
-) {
-  ctx.font = fontOf(px, look.antique, look.kind);
-  const glyphs = Array.from(text);
-  const widths = glyphs.map((g) => ctx.measureText(g).width + tracking);
-  const total = widths.reduce((a, b) => a + b, 0);
-  let cursor = -total / 2;
-  for (let i = 0; i < glyphs.length; i++) {
-    const mid = (cursor + widths[i] / 2) * (180 / H);
-    const cosLat = Math.max(0.2, Math.cos(lat * DEG));
-    const gLon = lon + (mid * Math.cos(theta)) / cosLat;
-    const gLat = lat + mid * Math.sin(theta);
-    stamp(ctx, glyphs[i], gLon, gLat, theta, px, look);
-    cursor += widths[i];
-  }
+const STEP = 0.02;
+const _p0 = { x: 0, y: 0 };
+const _pe = { x: 0, y: 0 };
+const _pn = { x: 0, y: 0 };
+
+/** Canvas pixels per degree of arc going east (je) and north (jn) at lon/lat. */
+function jacobian(proj: Proj, lon: number, lat: number) {
+  const cosLat = Math.max(0.05, Math.cos(lat * DEG));
+  if (!proj.at(lon, lat, _p0) || !proj.at(lon + STEP / cosLat, lat, _pe) || !proj.at(lon, lat + STEP, _pn)) return null;
+  let ex = _pe.x - _p0.x;
+  if (proj.wrap && Math.abs(ex) > proj.wrap / 2) ex -= Math.sign(ex) * proj.wrap;
+  return {
+    x: _p0.x, y: _p0.y,
+    ex: ex / STEP, ey: (_pe.y - _p0.y) / STEP,
+    nx: (_pn.x - _p0.x) / STEP, ny: (_pn.y - _p0.y) / STEP,
+  };
 }
 
-/** One glyph, widened by 1/cos(lat) so the sphere's parallel compression leaves it square. */
-function stamp(
-  ctx: CanvasRenderingContext2D, ch: string, lon: number, lat: number, theta: number, px: number, look: Look,
-) {
-  const x = lonToX(lon);
-  const y = latToY(lat);
+function drawText(ctx: CanvasRenderingContext2D, p: Placed, proj: Proj) {
+  const { text, lon, lat, theta, px, tracking, look } = p;
+  const j0 = jacobian(proj, lon, lat);
+  if (!j0) return;
+  // Pixels per degree here: the glyph outline is rasterized at this canvas's own resolution, never scaled up.
+  const k = Math.sqrt(Math.abs(j0.ex * j0.ny - j0.ey * j0.nx));
+  if (!(k > 0)) return;
+  const fpx = (px / PX_DEG) * k;
+  const m = fpx * 3;
+  const glyphs = Array.from(text);
+  const widths = glyphs.map((g) => advance(ctx, g, px, look) + tracking);
+  const total = widths.reduce((a, b) => a + b, 0);
+  const reach = (total / PX_DEG) * k;
+  if (j0.x < -reach - m || j0.x > proj.w + reach + m) {
+    if (!proj.wrap) return;
+  }
+  if (j0.y < -reach - m || j0.y > proj.h + reach + m) return;
+  ctx.font = fontOf(fpx, look.antique, look.kind);
+  ctx.lineWidth = Math.max(1, fpx * 0.16);
+  ctx.strokeStyle = look.halo;
+  ctx.fillStyle = look.ink;
   const cosLat = Math.max(0.2, Math.cos(lat * DEG));
-  const copies = [x];
-  if (x < 120) copies.push(x + W);
-  if (x > W - 120) copies.push(x - W);
-  const a = Math.cos(theta) / cosLat;
-  const b = -Math.sin(theta);
-  const c = Math.sin(theta) / cosLat;
-  const d = Math.cos(theta);
-  for (const sx of copies) {
-    ctx.save();
-    ctx.transform(a, b, c, d, sx, y);
-    ctx.lineWidth = Math.max(1.2, px * 0.16);
-    ctx.strokeStyle = look.halo;
-    ctx.strokeText(ch, 0, 0);
-    ctx.fillStyle = look.ink;
-    ctx.fillText(ch, 0, 0);
-    ctx.restore();
+  const ct = Math.cos(theta), st = Math.sin(theta);
+  let cursor = -total / 2;
+  for (let i = 0; i < glyphs.length; i++) {
+    const mid = (cursor + widths[i] / 2) / PX_DEG;
+    cursor += widths[i];
+    const j = jacobian(proj, lon + (mid * ct) / cosLat, lat + mid * st);
+    if (!j || j.y < -m || j.y > proj.h + m) continue;
+    // Baseline and glyph-down directions mapped through the local projection.
+    const a = (ct * j.ex + st * j.nx) / k;
+    const b = (ct * j.ey + st * j.ny) / k;
+    const c = (st * j.ex - ct * j.nx) / k;
+    const d = (st * j.ey - ct * j.ny) / k;
+    const copies = [j.x];
+    if (proj.wrap) {
+      if (j.x < m) copies.push(j.x + proj.wrap);
+      if (j.x > proj.w - m) copies.push(j.x - proj.wrap);
+    }
+    for (const x of copies) {
+      if (x < -m * 2 || x > proj.w + m * 2) continue;
+      ctx.setTransform(a, b, c, d, x, j.y);
+      ctx.strokeText(glyphs[i], 0, 0);
+      ctx.fillText(glyphs[i], 0, 0);
+    }
   }
 }

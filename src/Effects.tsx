@@ -12,11 +12,13 @@ const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse
  */
 export default function Effects({ puzzle }: { puzzle: boolean }) {
   const dof = useRef<DepthOfFieldEffect>(null);
-  // Keep the near half of the globe sharp wherever the camera goes.
+  // Focus just behind the nearest point of the globe, where the names are, so they stay sharp at any zoom;
+  // the limb and the room behind it still soften.
   useFrame(({ camera }) => {
     const coc = dof.current?.cocMaterial;
     if (!coc) return;
-    coc.worldFocusDistance = Math.max(0.5, camera.position.length() - 0.55);
+    const near = camera.position.length() - 1;
+    coc.worldFocusDistance = Math.max(0.15, near + 0.25 * Math.min(1, near / 1.8));
     coc.worldFocusRange = 2.2;
   });
   const blur = !coarse && !puzzle;
