@@ -13,6 +13,7 @@ import { ANTIQUE_BACKDROP, antiqueSlabMaterial } from './antique';
 import Labels from './Labels';
 import Currents from './Currents';
 import GlobeControls from './GlobeControls';
+import Effects from './Effects';
 import Interior from './Interior';
 import type { Lang } from './i18n';
 import { lonLatToVec3 } from './geo/sphere';
@@ -236,7 +237,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
 
   return (
     <>
-      <ambientLight intensity={style.realistic ? 1.1 : 0.55} />
+      <ambientLight intensity={style.realistic ? 1.1 : style.antique ? 0.28 : 0.55} />
       <CameraLight intensity={style.realistic ? 2.6 : 1.6} />
       {style.realistic ? <Space puzzle={!!locked} /> : style.antique ? null : (
         <>
@@ -287,6 +288,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
         onEnd={onEnd}
       />
       {style.antique && <Interior />}
+      {style.antique && <Effects puzzle={!!locked} />}
     </>
   );
 }
@@ -297,9 +299,10 @@ export default function Globe(props: Props) {
       style={props.style.antique ? { background: ANTIQUE_BACKDROP } : undefined}
       camera={{ position: props.cameraPos ?? [0, 0.6, 2.8], fov: 45, near: 0.01, far: 200 }}
       dpr={[1, 2]}
-      gl={{ antialias: true }}
+      gl={{ antialias: !props.style.antique }}
+      shadows={props.style.antique ? { type: THREE.PCFShadowMap } : false}
     >
-      {!props.style.antique && <color attach="background" args={[props.style.background]} />}
+      <color attach="background" args={[props.style.background]} />
       <Scene {...props} />
     </Canvas>
   );

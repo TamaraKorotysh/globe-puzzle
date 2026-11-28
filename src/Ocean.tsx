@@ -80,7 +80,7 @@ const fragmentShader = /* glsl */ `
     if (uAntique > 0.5) {
       // Ivory paper sea, brown halo along the coast, engraved water-lining parallel to the shore.
       vec3 c = mix(uShallow, uDeep, aFbm(n * 4.0) * 0.9);
-      c = mix(c, uShadow, smoothstep(0.12, 0.95, m.b) * 0.75);
+      c = mix(c, uShadow, smoothstep(0.2, 0.95, m.b) * 0.5);
       float d = m.g * 7.0;
       float fd = 0.5 - abs(fract(d) - 0.5);
       float w = fwidth(d);
@@ -148,6 +148,7 @@ export default function Ocean({ style, mask, lightDir, onPointerOver, onClick, b
   return (
     <mesh
       material={material}
+      castShadow
       onPointerOver={onPointerOver}
       onPointerMove={(e) => e.stopPropagation()}
       onClick={onClick}
