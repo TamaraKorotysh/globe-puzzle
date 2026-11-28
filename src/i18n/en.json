@@ -39,5 +39,9 @@
   "soundOn": "Sound on",
   "soundOff": "Sound off",
   "hintBtn": "Hint",
-  "hintTitle": "A random piece flies into its place (3 per block)"
+  "hintTitle": "A random piece flies into its place (3 per block)",
+  "enter": "Play",
+  "tagline": "Put the world back together, piece by piece",
+  "splashNote": "An antique desk globe · 240 countries and territories",
+  "factsTitle": "From the atlas"
 }

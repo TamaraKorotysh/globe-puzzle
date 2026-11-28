@@ -12,6 +12,23 @@ const MAX_DIST = 5.6;
 /** Globe axis in room space: north leans to the right by TILT. The orbit plane contains this axis, so both poles can face the camera. */
 const AXIS = new THREE.Vector3(Math.sin(TILT), Math.cos(TILT), 0);
 const _orbit = new THREE.Vector3();
+
+/**
+ * Start distance for the desk-globe view: the whole globe and its stand fit, with room above for the
+ * title bar. Wide screens are limited by height (fixed distance); tall phones by width, so the globe
+ * takes at most ~84% of the screen width.
+ */
+export function fitDist(aspect: number, fovDeg = 45) {
+  const k = 0.84 * Math.tan(THREE.MathUtils.degToRad(fovDeg / 2)) * aspect;
+  return Math.max(5.4, Math.sqrt(1 + 1 / (k * k)));
+}
+/** Zoom-out limit: the usual one, or further on tall phones so the start view stays reachable. */
+const maxDist = (aspect: number) => Math.max(MAX_DIST, fitDist(aspect) + 0.3);
+/**
+ * Desk-globe view offset (fraction of the screen height). Wide screens: raise the picture a little so the
+ * stand foot stays in frame. Tall phones have room to spare: lower it so the globe sits just below the middle.
+ */
+const standShift = (aspect: number) => (aspect < 0.8 ? -0.06 : 0.03);
 const _focus = new THREE.Vector3();
 
 const _Y = new THREE.Vector3(0, 1, 0);
@@ -88,7 +105,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
         _orbit.copy(cam.position).applyQuaternion(_q).sub(view.focus);
         _v.copy(_orbit).applyQuaternion(view.frame);
       }
-      view.dist = THREE.MathUtils.clamp(_v.length(), MIN_DIST, MAX_DIST);
+      view.dist = THREE.MathUtils.clamp(_v.length(), MIN_DIST, maxDist(cam.aspect));
       const a = anglesFacing(_v.normalize());
       view.theta = a.theta;
       view.phi = THREE.MathUtils.clamp(a.phi, PHI_MIN, PHI_MAX);
@@ -102,7 +119,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
   // First frame: adopt the initial camera; with a stand, start a little further back and from above.
   useEffect(() => {
     api.update();
-    if (stand) { view.dist = Math.max(view.dist, 3.9); view.phi = 0.2; }
+    if (stand) { view.dist = fitDist(get().size.width / Math.max(1, get().size.height), cam.fov); view.phi = 0.2; }
     api.apply();
     const prev = get().controls;
     set({ controls: api as unknown as THREE.EventDispatcher });
@@ -133,7 +150,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
       if (pointers.size >= 2) {
         const [a, b] = [...pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch > 0) view.dist = THREE.MathUtils.clamp(view.dist * (pinch / d), MIN_DIST, MAX_DIST);
+        if (pinch > 0) view.dist = THREE.MathUtils.clamp(view.dist * (pinch / d), MIN_DIST, maxDist(el.clientWidth / Math.max(1, el.clientHeight)));
         pinch = d;
         return;
       }
@@ -152,7 +169,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
       if (!api.enabled) return;
       e.preventDefault();
       cb.current.onStart?.();
-      view.dist = THREE.MathUtils.clamp(view.dist * Math.exp(e.deltaY * 0.0012), MIN_DIST, MAX_DIST);
+      view.dist = THREE.MathUtils.clamp(view.dist * Math.exp(e.deltaY * 0.0012), MIN_DIST, maxDist(el.clientWidth / Math.max(1, el.clientHeight)));
       cb.current.onEnd?.();
     };
     el.addEventListener('pointerdown', down);
@@ -179,10 +196,10 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
       view.phi = THREE.MathUtils.clamp(view.phi + st.vPhi, PHI_MIN, PHI_MAX);
       if (autoRotate) view.theta -= dt * 0.06;
     }
-    // Desk-globe framing: shift the picture up so the stand shows. Drop that shift near either pole,
-    // or the pole slides off the bottom of the picture.
+    // Desk-globe framing: the globe sits a little below the middle, leaving the top for the title bar.
+    // Drop that shift near either pole and when zoomed in.
     const level = Math.max(0, Math.cos(view.phi));
-    const target = stand ? 0.085 * THREE.MathUtils.smoothstep(view.dist, 2.0, 3.4) * level : 0;
+    const target = stand ? standShift(get().size.width / Math.max(1, get().size.height)) * THREE.MathUtils.smoothstep(view.dist, 2.0, 3.4) * level : 0;
     view.shift += (target - view.shift) * Math.min(1, dt * 4);
     // setViewOffset also sets the aspect from its full size, so pass the real aspect.
     const { width, height } = get().size;
