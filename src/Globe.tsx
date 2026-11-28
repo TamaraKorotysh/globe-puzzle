@@ -254,6 +254,8 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
         onPointerOver={(e) => { e.stopPropagation(); setHovered(null); }}
         onClick={handleClick(null)}
         bare={bare}
+        locked={!!locked}
+        lang={lang}
       />
 
       {world.countries.filter((c) => !hiddenIds?.has(c.id)).map((c) => (
