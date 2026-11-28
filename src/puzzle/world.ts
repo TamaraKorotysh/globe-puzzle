@@ -107,6 +107,20 @@ function raisedLayout(aspect: number, dist: number) {
 }
 
 /**
+ * Box around an open batch of `count` pieces, in view half-heights (same units as the layout),
+ * plus the plane's distance from the camera. Used for the backing panel behind the raised pieces.
+ */
+export function raisedBounds(count: number, aspect: number, dist: number) {
+  const { cols, depth, colGap, rowGap, y0 } = raisedLayout(aspect, dist);
+  const rows = Math.max(1, Math.ceil(count / cols));
+  const widest = Math.min(cols, Math.max(1, count));
+  const mx = 0.24, my = 0.17;
+  // Never wider than the screen (half-width in these units is the aspect), so the brass rim stays visible on a phone.
+  const hw = Math.min(((widest - 1) / 2) * colGap + mx, Math.abs(aspect) * 0.96);
+  return { depth, x0: -hw, x1: hw, y0: y0 - my, y1: y0 + (rows - 1) * rowGap + my };
+}
+
+/**
  * One piece of the open batch. Columns run across the screen, rows up it,
  * on a plane between the camera and the globe, so a straight-on look shows the map.
  */

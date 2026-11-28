@@ -18,7 +18,7 @@ import { HALF_FOV_TAN, TRAY_DEPTH, frameFromPieces, puzzleCameraDistance, trayLa
 import { PIECE_ROTATE, type Difficulty, type RegionId } from './regions';
 import { sfx } from './sounds';
 import { view } from '../GlobeControls';
-import { BATCH_DESK, BATCH_PHONE, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, roomToWorld, tableFocus, tableMotion, tableScale, worldUp } from './world';
+import { BATCH_DESK, BATCH_PHONE, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, raisedBounds, roomToWorld, tableFocus, tableMotion, tableScale, worldUp } from './world';
 
 interface Props {
   world: WorldGeometry;
@@ -642,10 +642,63 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     t.scale.setScalar(depth * HALF_FOV_TAN);
   });
 
+  // Whole world: a dark walnut panel with a brass rim behind the open batch, so pale pieces
+  // stand out against the globe and the wallpaper. Rebuilt when the batch size or screen changes.
+  const panelRef = useRef<THREE.Group>(null);
+  const panelKey = useRef('');
+  const panelFade = useRef(0);
+  const panelMats = useMemo(() => ({
+    rim: new THREE.MeshBasicMaterial({ color: '#a8823a', transparent: true, opacity: 0, depthWrite: true, toneMapped: false }),
+    body: new THREE.MeshBasicMaterial({ color: style.antique ? '#21160d' : '#0a1226', transparent: true, opacity: 0, depthWrite: true, toneMapped: false }),
+  }), [style]);
+  useFrame((_, dt) => {
+    const g = panelRef.current;
+    if (!g || !worldMode) return;
+    const extra = runtimes as unknown as { batch: number; order: string[] };
+    const open = openRef.current;
+    const count = open >= 0 ? Math.min(extra.batch, extra.order.length - open * extra.batch) : 0;
+    panelFade.current = THREE.MathUtils.damp(panelFade.current, count > 0 ? 1 : 0, 8, dt);
+    const f = panelFade.current;
+    g.visible = f > 0.01;
+    if (!g.visible) return;
+    const aspect = size.width / size.height;
+    const camDist = camera.position.length();
+    const b = raisedBounds(Math.max(1, count || 12), aspect, camDist);
+    const key = `${count}|${aspect.toFixed(3)}|${b.depth.toFixed(3)}`;
+    if (count > 0 && key !== panelKey.current) {
+      panelKey.current = key;
+      const [rim, body] = g.children as THREE.Mesh[];
+      rim.geometry.dispose(); body.geometry.dispose();
+      const ring = roundedRect(b.x0 - 0.016, b.y0 - 0.016, b.x1 + 0.016, b.y1 + 0.016, 0.076);
+      const hole = roundedRect(b.x0 + 0.004, b.y0 + 0.004, b.x1 - 0.004, b.y1 - 0.004, 0.056);
+      ring.holes.push(new THREE.Path(hole.getPoints(6).reverse()));
+      rim.geometry = new THREE.ShapeGeometry(ring, 6);
+      body.geometry = new THREE.ShapeGeometry(roundedRect(b.x0, b.y0, b.x1, b.y1, 0.06), 6);
+      body.position.z = 0.001;
+    }
+    // A little behind the pieces' plane; scaled so layout units stay view half-heights.
+    const depth = b.depth * 1.06;
+    g.quaternion.copy(camera.quaternion);
+    g.position.set(0, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
+    g.scale.setScalar(depth * HALF_FOV_TAN);
+    // Fully shown, the panel is opaque: with N8AO a transparent surface lets the bright globe glow through.
+    const solid = f > 0.98;
+    for (const m of [panelMats.rim, panelMats.body]) {
+      if (m.transparent === solid) { m.transparent = !solid; m.needsUpdate = true; }
+      m.opacity = solid ? 1 : f;
+    }
+  });
+
   const remaining = pieces.filter((p) => !placed.has(p.id));
 
   return (
     <>
+      {worldMode && (
+        <group ref={panelRef} visible={false}>
+          <mesh material={panelMats.rim} raycast={() => null} renderOrder={1}><shapeGeometry /></mesh>
+          <mesh material={panelMats.body} raycast={() => null} renderOrder={1}><shapeGeometry /></mesh>
+        </group>
+      )}
       {!worldMode && <mesh ref={tray} geometry={trayGeometry} material={trayMaterial} raycast={() => null} renderOrder={1} />}
       {remaining.map((p) => (
         <mesh
