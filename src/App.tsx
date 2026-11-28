@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import type { FeatureCollection } from 'geojson';
 import Globe from './Globe';
 import CountryCard from './CountryCard';
+import Splash from './Splash';
 import { buildWorld, type WorldGeometry } from './geo/buildCountries';
 import { lonLatToXYZ } from './geo/sphere';
 import { STYLES, styleFromUrl } from './globeStyles';
@@ -69,6 +70,9 @@ export default function App() {
   }, []);
 
   const close = useCallback(() => setSelected(null), []);
+  // Start screen on every visit, except deep links (#FRA) and the style comparison.
+  const [splash, setSplash] = useState(() => !location.hash && !compare);
+  const endSplash = useCallback(() => setSplash(false), []);
 
   const [puzzle, setPuzzle] = useState<PuzzleState | null>(null);
   const [menu, setMenu] = useState(false);
@@ -147,18 +151,28 @@ export default function App() {
         <div className="center muted">{error ? t('loadError') : t('loading')}</div>
       )}
 
-      <header className="topbar">
+      {splash && <Splash onDone={endSplash} />}
+
+      <header className={`topbar${splash ? ' topbar-splash' : ''}`}>
         <h1>{t('title')}</h1>
-        <div className="lang" role="group" aria-label="Language">
-          {(['ru', 'en'] as Lang[]).map((l) => (
-            <button key={l} className={l === lang ? 'active' : ''} onClick={() => setLang(l)} aria-pressed={l === lang}>
-              {l.toUpperCase()}
-            </button>
-          ))}
+        <div className="topbar-right">
+          <button
+            className="paper icon"
+            aria-label={muted ? t('soundOn') : t('soundOff')}
+            title={muted ? t('soundOn') : t('soundOff')}
+            onClick={() => { setMuted(!muted); setMutedState(!muted); }}
+          >{muted ? '🔇' : '🔊'}</button>
+          <div className="lang" role="group" aria-label="Language">
+            {(['ru', 'en'] as Lang[]).map((l) => (
+              <button key={l} className={l === lang ? 'active' : ''} onClick={() => setLang(l)} aria-pressed={l === lang}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
-      {world && (
+      {world && !splash && (
         <div className="hud">
           {puzzle && puzzle.total > 0 && region && (
             <div className={`counter${done ? ' done' : ''}`}>
@@ -172,39 +186,34 @@ export default function App() {
             </div>
           )}
           <div className="hud-buttons">
-            <button className="primary" onClick={puzzle ? again : () => { setSelected(null); setMenu(true); }}>{puzzle ? t('again') : t('play')}</button>
+            <button className="brass" onClick={puzzle ? again : () => { setSelected(null); setMenu(true); }}>{puzzle ? t('again') : t('play')}</button>
             {puzzle && !done && (
-              <button onClick={useHint} disabled={puzzle.hints === 0} title={t('hintTitle')}>
+              <button className="paper" onClick={useHint} disabled={puzzle.hints === 0} title={t('hintTitle')}>
                 💡 {t('hintBtn')} {puzzle.hints}
               </button>
             )}
             {puzzle && !done && puzzle.difficulty === 'hard' && (
               <>
-                <button className="icon" aria-label={t('rotateLeft')} title={t('rotateLeft')} onClick={() => spinPiece(-0.32)}>↺</button>
-                <button className="icon" aria-label={t('rotateRight')} title={t('rotateRight')} onClick={() => spinPiece(0.32)}>↻</button>
+                <button className="paper icon" aria-label={t('rotateLeft')} title={t('rotateLeft')} onClick={() => spinPiece(-0.32)}>↺</button>
+                <button className="paper icon" aria-label={t('rotateRight')} title={t('rotateRight')} onClick={() => spinPiece(0.32)}>↻</button>
               </>
             )}
-            {puzzle && <button onClick={() => setPuzzle(null)}>{t('exit')}</button>}
-            <button
-              className="icon"
-              aria-label={muted ? t('soundOn') : t('soundOff')}
-              title={muted ? t('soundOn') : t('soundOff')}
-              onClick={() => { setMuted(!muted); setMutedState(!muted); }}
-            >{muted ? '🔇' : '🔊'}</button>
+            {puzzle && <button className="paper" onClick={() => setPuzzle(null)}>{t('exit')}</button>}
           </div>
         </div>
       )}
 
-      {!selected && !menu && (
+      {!selected && !menu && !splash && !done && (
         <p className={`hint${puzzle ? ' hint-puzzle' : ''}`}>
-          {puzzle ? (done ? '' : t(puzzle.region === 'world' ? 'worldHint' : puzzle.difficulty === 'easy' ? 'puzzleHintEasy' : puzzle.difficulty === 'hard' ? 'puzzleHintHard' : 'puzzleHint')) : t('hint')}
+          {puzzle ? (t(puzzle.region === 'world' ? 'worldHint' : puzzle.difficulty === 'easy' ? 'puzzleHintEasy' : puzzle.difficulty === 'hard' ? 'puzzleHintHard' : 'puzzleHint')) : t('hint')}
         </p>
       )}
       {menu && (
         <div className="menu" onClick={() => setMenu(false)}>
           <div className="menu-card" role="dialog" aria-label={t('chooseRegion')} onClick={(e) => e.stopPropagation()}>
+            <button className="menu-close" onClick={() => setMenu(false)} aria-label={t('close')}>×</button>
             <h2>{t('chooseRegion')}</h2>
-            <button className="world-choice" onClick={() => start('world')}>
+            <button className="world-choice brass" onClick={() => start('world')}>
               {t('scatterWorld')}
               <small>{t('worldBlurb')}</small>
             </button>
@@ -228,7 +237,7 @@ export default function App() {
               ))}
             </div>
             <p className="menu-note">{t(DIFF_HINT[draftDiff])}</p>
-            <button className="primary" onClick={() => start()}>{t('start')}</button>
+            <button className="brass menu-start" onClick={() => start()}>{t('start')}</button>
           </div>
         </div>
       )}
