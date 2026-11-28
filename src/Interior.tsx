@@ -1,6 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Environment, Lightformer } from '@react-three/drei';
 import { TILT, view } from './GlobeControls';
 
 /**
@@ -170,8 +171,8 @@ export default function Interior() {
     };
   }), []);
   const mats = useMemo(() => ({
-    bronze: new THREE.MeshStandardMaterial({ color: '#8c6239', metalness: 0.62, roughness: 0.34 }),
-    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0 }),
+    bronze: new THREE.MeshStandardMaterial({ color: '#a8773f', metalness: 0.9, roughness: 0.3 }),
+    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.42, metalness: 0 }),
     wall: new THREE.MeshStandardMaterial({ map: wallTexture(), roughness: 0.92 }),
     panel: new THREE.MeshStandardMaterial({ map: panelTexture(), roughness: 0.72 }),
     rail: new THREE.MeshStandardMaterial({ color: '#6b4a2c', roughness: 0.5 }),
@@ -205,11 +206,33 @@ export default function Interior() {
     if (stand.current) stand.current.visible = clear;
   });
 
+  // Stand and books cast real shadows from the lamp; the table and the wall catch them.
+  useEffect(() => {
+    stand.current?.traverse((o) => { o.castShadow = true; });
+    desk.current?.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.material === mats.shadow) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+    });
+  }, [mats]);
+
   const noRay = () => null;
   return (
     <group ref={group}>
       {/* Warm lamp from the upper left, and a cooler fill from the window. */}
-      <pointLight position={[-3, 2.6, 2]} intensity={14} distance={14} decay={1.6} color="#ffd9a0" />
+      <pointLight
+        position={[-3, 2.6, 2]} intensity={16} distance={14} decay={1.6} color="#ffd9a0"
+        castShadow shadow-mapSize={[1024, 1024]} shadow-radius={10} shadow-bias={-0.002}
+        shadow-camera-near={0.5} shadow-camera-far={12}
+      />
+      {/* Reflections for the bronze, the varnish and the wood: a dim study with the lamp and the window. */}
+      <Environment resolution={128} environmentIntensity={0.55}>
+        <color attach="background" args={['#1c130c']} />
+        <Lightformer form="rect" color="#ffd9a0" intensity={3} position={[-3, 2.6, 2]} scale={[2.2, 2.2, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" color="#d7e6f4" intensity={2} position={[-2.1, 2.2, -4.4]} scale={[1.5, 1.1, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" color="#6a4326" intensity={0.6} position={[0, -3, 0]} scale={[12, 12, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" color="#3a4436" intensity={0.4} position={[0, 2, -6]} scale={[14, 6, 1]} target={[0, 0, 0]} />
+      </Environment>
       <pointLight position={[-2.05, 2.15, -2.6]} intensity={8} distance={16} decay={2} color="#d7e6f4" />
 
       {/* Stand, meridian and pole pins. Hidden with the table so the underside stays clear. */}

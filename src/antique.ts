@@ -19,12 +19,12 @@ export const ANTIQUE_GLSL = /* glsl */ `
   vec3 agedPaper(vec3 n, vec3 col) {
     float grain = aNoise(n * 900.0) * 0.5 + aNoise(n * 260.0) * 0.5;
     float cloudy = aFbm(n * 7.0);
-    col *= 0.9 + 0.16 * cloudy + 0.07 * (grain - 0.5);
+    col *= 0.93 + 0.1 * cloudy + 0.06 * (grain - 0.5);
     float stain = smoothstep(0.52, 0.78, aFbm(n * 2.1 + 5.0));
-    col = mix(col, col * vec3(0.72, 0.55, 0.36), stain * 0.62);
+    col = mix(col, col * vec3(0.8, 0.66, 0.48), stain * 0.26);
     float fox = smoothstep(0.62, 0.84, aNoise(n * 14.0 + 2.0));
-    col = mix(col, col * vec3(0.62, 0.42, 0.26), fox * 0.5);
-    return mix(col, col * vec3(1.0, 0.9, 0.68), 0.28);
+    col = mix(col, col * vec3(0.7, 0.52, 0.36), fox * 0.16);
+    return mix(col, col * vec3(1.0, 0.92, 0.74), 0.22);
   }
 
   /** Long thin varnish streak along a parallel. ax wide, ay narrow. */
@@ -124,8 +124,8 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
           float wash = aFbm(gN * 22.0);
           vec3 c = mix(vec3(0.93, 0.88, 0.74), diffuse, 0.6 + 0.4 * wash);
           // Old-map shading: land darkens to deep brown towards the coast.
-          float coast = 1.0 - smoothstep(0.40, 0.96, sampleEq(uMask, eqUv(gN)).g);
-          c = mix(c, c * vec3(0.30, 0.17, 0.09), coast * 0.92);
+          float coast = 1.0 - smoothstep(0.62, 0.97, sampleEq(uMask, eqUv(gN)).g);
+          c = mix(c, c * vec3(0.42, 0.26, 0.14), coast * 0.7);
           ${disputed ? `c = vec3(0.8, 0.76, 0.66);
           c *= mix(0.7, 1.0, step(0.5, fract((vGlobe.x + vGlobe.y - vGlobe.z) * 160.0)));` : ''}
           c = agedPaper(gN, c);
@@ -151,7 +151,7 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `antiqueSlab-v2-${disputed ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `antiqueSlab-v3-${disputed ? 1 : 0}`;
   return mat;
 }
 

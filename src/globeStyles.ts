@@ -42,11 +42,11 @@ export const STYLES: Record<string, GlobeStyle> = {
   antique: {
     id: 'antique',
     name: { ru: 'Старинный глобус', en: 'Antique globe' },
-    // Ochres, siennas and umbers, like a hand-coloured 17th-century globe.
-    palette: ['#c8963e', '#a8642f', '#d6b062', '#8f8240', '#b9784a', '#a39058'],
-    oceanDeep: '#e9dcb8',
-    oceanShallow: '#f3e9cc',
-    coastShadow: '#7a5232',
+    // Hand-coloured political globe: ochre, terracotta, olive, rose, sage and straw on a pale sea-green ocean.
+    palette: ['#d9a64a', '#c4714a', '#bfb062', '#cf8f7c', '#9fb07a', '#e0bf78'],
+    oceanDeep: '#93b3ab',
+    oceanShallow: '#c9d8c6',
+    coastShadow: '#3e5d63',
     border: '#4a2c16',
     borderOpacity: 0.75,
     height: 0.014,
