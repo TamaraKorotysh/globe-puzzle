@@ -47,8 +47,9 @@ const _v = new THREE.Vector3();
 /**
  * `focus` is a room-space point the camera orbits (the origin, unless a puzzle zooms toward the table).
  * `minY` is the lowest room-space height the camera may drop to (the whole-world puzzle keeps it above the desk).
+ * `side` shifts the picture to the right by that many view half-heights (eased into `sideNow`), to clear a strip on the left.
  */
-export const view = { theta: 0, phi: 0.15, dist: 2.9, frame: new THREE.Quaternion(), shift: 0, focus: new THREE.Vector3(), minY: -Infinity };
+export const view = { theta: 0, phi: 0.15, dist: 2.9, frame: new THREE.Quaternion(), shift: 0, focus: new THREE.Vector3(), minY: -Infinity, side: 0, sideNow: 0 };
 // Dev only: automated checks read and set the view here.
 if (import.meta.env.DEV) (window as unknown as { __view: typeof view }).__view = view;
 
@@ -214,7 +215,10 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
     // setViewOffset also sets the aspect from its full size, so pass the real aspect.
     const { width, height } = get().size;
     const asp = width / Math.max(1, height);
-    if (Math.abs(view.shift) > 1e-4) cam.setViewOffset(asp, 1, 0, view.shift, asp, 1);
+    view.sideNow += (view.side - view.sideNow) * Math.min(1, dt * 4);
+    if (Math.abs(view.sideNow) < 1e-4 && view.side === 0) view.sideNow = 0;
+    // Offsets are in units of the full height: a shift of s half-heights is s / 2.
+    if (Math.abs(view.shift) > 1e-4 || view.sideNow !== 0) cam.setViewOffset(asp, 1, -view.sideNow / 2, view.shift, asp, 1);
     else if (cam.view?.enabled) cam.clearViewOffset();
     api.apply();
   });
