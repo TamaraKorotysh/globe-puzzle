@@ -1,0 +1,3 @@
+/* Flags flag-icons lacks (no ISO code): same classes as flag-icons, `fi fi-x-<id>`. */
+.fi-x-sol { background-image: url('./x-sol.svg'); }
+.fi-x-cyn { background-image: url('./x-cyn.svg'); }

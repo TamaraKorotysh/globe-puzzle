@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'flag-icons/css/flag-icons.min.css';
+import './flags/custom-flags.css';
 import './styles.css';
 import App from './App';
 import { I18nProvider } from './i18n';

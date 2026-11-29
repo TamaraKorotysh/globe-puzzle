@@ -93,6 +93,8 @@ const capFor = (id) => {
 const countries = {}, noCap = [], noFlag = [];
 // Natural Earth's names that we write differently. Russian forms follow current official usage
 // (UN / the country's own name), not the older Soviet exonyms still found in the 50m file.
+// Hand-drawn flags in src/flags/ (no ISO code, so flag-icons has none): class `fi fi-x-<id>`.
+const CUSTOM_FLAG = { SOL: "x-sol", CYN: "x-cyn" };
 const RU_NAME_FIX = {
   BLR: 'Беларусь', TKM: 'Туркменистан', MDA: 'Молдова', KGZ: 'Кыргызстан',
   CYM: 'Острова Кайман', IMN: 'Остров Мэн', NFK: 'Остров Норфолк',
@@ -142,7 +144,7 @@ for (const f of full.features) {
   const two = (s) => (typeof s === 'string' && /^[A-Za-z]{2}$/.test(s) ? s.toUpperCase() : null);
   let iso2 = two(p.ISO_A2_EH) || two(p.ISO_A2);
   if (id === 'KOS') iso2 = 'XK';
-  const flag = iso2 && flagSet.has(iso2.toLowerCase()) ? iso2.toLowerCase() : null;
+  const flag = CUSTOM_FLAG[id] || (iso2 && flagSet.has(iso2.toLowerCase()) ? iso2.toLowerCase() : null);
   const cp = capFor(id);
   let capital = cp ? { en: cp.NAME_EN || cp.NAME, ru: cp.NAME_RU || cp.NAME_EN || cp.NAME } : null;
   let capitalLonLat = cp ? [+(+cp.LONGITUDE).toFixed(3), +(+cp.LATITUDE).toFixed(3)] : null;
