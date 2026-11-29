@@ -56,13 +56,15 @@ function haversine(lon1: number, lat1: number, lon2: number, lat2: number) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Distance from a point to the nearest vertex of a polygon list. */
+/**
+ * Distance from a point to the nearest vertex of a polygon list. Scans every vertex: stopping at the
+ * first one under ATTACH_KM once sent San Marino off with Croatia instead of Italy, which surrounds it.
+ */
 function nearestVertexKm(lon: number, lat: number, polys: Poly[]) {
   let best = Infinity;
   for (const poly of polys) for (const ring of poly) for (const [x, y] of ring) {
     const d = haversine(lon, lat, x, y);
     if (d < best) best = d;
-    if (best <= ATTACH_KM) return best;
   }
   return best;
 }
