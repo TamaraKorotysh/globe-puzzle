@@ -8,6 +8,7 @@ import { lonLatToXYZ } from './geo/sphere';
 import { STYLES, styleFromUrl } from './globeStyles';
 import { loadFacts } from './data';
 import { useI18n, type Lang } from './i18n';
+import ContactForm from './ContactForm';
 import { isMuted, setMuted, sfx } from './puzzle/sounds';
 import { DIFFICULTIES, REGIONS, regionById, spinPiece, type Difficulty, type RegionId } from './puzzle/regions';
 import { bestTime, formatTime, loadProgress, recordClear, type Progress } from './puzzle/progress';
@@ -76,6 +77,7 @@ export default function App() {
 
   const [puzzle, setPuzzle] = useState<PuzzleState | null>(null);
   const [menu, setMenu] = useState(false);
+  const [contact, setContact] = useState(false);
   const [draftRegion, setDraftRegion] = useState<RegionId>('europe');
   const [draftDiff, setDraftDiff] = useState<Difficulty>('normal');
   const [records, setRecords] = useState<Progress>(loadProgress);
@@ -176,6 +178,9 @@ export default function App() {
       <header className={`topbar${splash ? ' topbar-splash' : ''}`}>
         <h1>{t('title')}</h1>
         <div className="topbar-right">
+          <button className="paper contact-btn" title={t('contact')} aria-label={t('contact')} onClick={() => setContact(true)}>
+            <span aria-hidden>✉</span><span className="contact-label"> {t('contact')}</span>
+          </button>
           <button
             className="paper icon"
             aria-label={muted ? t('soundOn') : t('soundOff')}
@@ -223,7 +228,7 @@ export default function App() {
         </div>
       )}
 
-      {!selected && !menu && !splash && !done && (
+      {!selected && !menu && !contact && !splash && !done && (
         <p className={`hint${puzzle ? ' hint-puzzle' : ''}`}>
           {puzzle ? (t(puzzle.region === 'world' ? (window.innerWidth < window.innerHeight ? 'worldHintStrip' : 'worldHint') : puzzle.difficulty === 'easy' ? 'puzzleHintEasy' : puzzle.difficulty === 'hard' ? 'puzzleHintHard' : 'puzzleHint')) : t('hint')}
         </p>
@@ -261,6 +266,7 @@ export default function App() {
           </div>
         </div>
       )}
+      {contact && <ContactForm onClose={() => setContact(false)} />}
       {selected && <CountryCard id={selected} onClose={close} mates={mates} onOpen={setSelected} />}
     </div>
   );

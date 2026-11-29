@@ -48,5 +48,16 @@
   "factsTitle": "From the atlas",
   "decorTitle": "Globe Puzzle",
   "decorSubtitle": "A New and Most Accurate Terrestrial Globe",
-  "decorYear": "MDCCCXXVI"
+  "decorYear": "MDCCCXXVI",
+  "contact": "Write to the author",
+  "contactTitle": "Write to the author",
+  "contactBlurb": "Found a mistake, have an idea or just want to say thanks? The message goes straight to the author's inbox.",
+  "contactName": "Name",
+  "contactEmail": "Your e-mail for a reply (optional)",
+  "contactMessage": "Message",
+  "contactSend": "Send",
+  "contactSending": "Sending…",
+  "contactSent": "Thank you! Your message has been sent.",
+  "contactError": "Couldn't send it. Write directly:",
+  "contactSubject": "message from the site"
 }
