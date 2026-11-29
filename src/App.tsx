@@ -179,7 +179,7 @@ export default function App() {
               <div>{done ? region.done[lang] : `${region.name[lang]} · ${puzzle.total - puzzle.remaining.size} / ${puzzle.total}`}</div>
               <div className="time">
                 <Timer startedAt={puzzle.startedAt} frozen={puzzle.finishedMs} />
-                {puzzle.region === 'world' && batch && !done && <span> · {t('batch')} {batch.i}/{batch.n}</span>}
+                {puzzle.region === 'world' && batch && batch.n > 1 && !done && <span> · {t('batch')} {batch.i}/{batch.n}</span>}
                 {best != null && <span> · {t('best')} {formatTime(best)}</span>}
               </div>
               {!done && <div className="bar"><i style={{ width: `${(100 * (puzzle.total - puzzle.remaining.size)) / puzzle.total}%` }} /></div>}
@@ -205,7 +205,7 @@ export default function App() {
 
       {!selected && !menu && !splash && !done && (
         <p className={`hint${puzzle ? ' hint-puzzle' : ''}`}>
-          {puzzle ? (t(puzzle.region === 'world' ? 'worldHint' : puzzle.difficulty === 'easy' ? 'puzzleHintEasy' : puzzle.difficulty === 'hard' ? 'puzzleHintHard' : 'puzzleHint')) : t('hint')}
+          {puzzle ? (t(puzzle.region === 'world' ? (window.innerWidth < window.innerHeight ? 'worldHintStrip' : 'worldHint') : puzzle.difficulty === 'easy' ? 'puzzleHintEasy' : puzzle.difficulty === 'hard' ? 'puzzleHintHard' : 'puzzleHint')) : t('hint')}
         </p>
       )}
       {menu && (

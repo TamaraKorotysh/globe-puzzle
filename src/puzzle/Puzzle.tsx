@@ -19,7 +19,7 @@ import { HALF_FOV_TAN, TRAY_DEPTH, frameFromPieces, puzzleCameraDistance, trayLa
 import { PIECE_ROTATE, type Difficulty, type RegionId } from './regions';
 import { sfx } from './sounds';
 import { view } from '../GlobeControls';
-import { BATCH_DESK, BATCH_PHONE, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, raisedBands, roomToWorld, tableFocus, tableMotion, tableScale, worldUp } from './world';
+import { BATCH_DESK, BATCH_PHONE, STRIP_AIM, STRIP_DIST, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, raisedBands, roomToWorld, strip, stripRect, stripVisibility, tableFocus, tableMotion, tableScale, worldUp } from './world';
 
 interface Props {
   world: WorldGeometry;
@@ -220,6 +220,11 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
     return worldMode || !portrait ? pieces.length : Math.min(pieces.length, PHONE_TRAY);
   }, [pieces, worldMode]);
+  /** Whole world on a phone in portrait: all pieces in one scrolling strip on the left, no piles. */
+  const stripMode = useMemo(
+    () => worldMode && typeof window !== 'undefined' && window.innerWidth < window.innerHeight,
+    [worldMode],
+  );
   const runtimes = useMemo(() => {
     const order = pieces.map((_, i) => i).sort(() => Math.random() - 0.5);
     const now = performance.now() / 1000;
@@ -233,7 +238,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       for (const rt of map.values()) rt.twist = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.5);
     }
     if (worldMode) {
-      const batch = (typeof window !== 'undefined' && window.innerWidth >= window.innerHeight) ? BATCH_DESK : BATCH_PHONE;
+      const batch = stripMode ? pieces.length
+        : (typeof window !== 'undefined' && window.innerWidth >= window.innerHeight) ? BATCH_DESK : BATCH_PHONE;
       const ids = pieces.map((p) => p.id);
       for (let i = ids.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -258,7 +264,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       (map as unknown as { order: string[]; batch: number }).batch = batch;
     }
     return map;
-  }, [pieces, difficulty, worldMode, trayCap]);
+  }, [pieces, difficulty, worldMode, trayCap, stripMode]);
 
   const initialVel = useMemo(() => {
     const toCam = camera.position.clone().normalize();
@@ -298,7 +304,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     }
   };
   const closeBatch = () => {
-    if (!worldMode || openRef.current < 0) return;
+    if (!worldMode || stripMode || openRef.current < 0) return;
     settleBatch(openRef.current, false, performance.now() / 1000);
     openRef.current = -1;
     onBatch?.(0, 0);
@@ -338,6 +344,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   };
 
   const drag = useRef<{ id: string; pointerId: number; x: number; y: number; touch: boolean } | null>(null);
+  const swipe = useRef<{ pointerId: number; x0: number; y0: number; y: number; t: number; piece: string | null; scrolling: boolean } | null>(null);
+  const stripVel = useRef(0);
   const slotRefs = useRef(new Map<string, THREE.Mesh>());
 
   // Hint: a random piece from the tray flies into its place by itself.
@@ -361,11 +369,19 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     const rt = runtimes.get(id);
     if (!rt?.body || drag.current || rt.mode === 'snap' || rt.mode === 'done' || rt.mode === 'burst' || rt.mode === 'deal') return;
     if (worldMode && rt.mode === 'pile') {
-      openBatch(Math.floor(rt.pileIndex / (runtimes as unknown as { batch: number }).batch));
+      if (!stripMode) openBatch(Math.floor(rt.pileIndex / (runtimes as unknown as { batch: number }).batch));
       return;
     }
+    // In the strip a vertical swipe scrolls and a pull to the right picks the piece up: wait to see which.
+    const g = swipe.current;
+    if (g && g.pointerId === e.pointerId && rt.mode === 'park') { g.piece = id; return; }
+    beginDrag(id, e.pointerId, e.nativeEvent.clientX, e.nativeEvent.clientY, e.pointerType !== 'mouse');
+  };
+  const beginDrag = (id: string, pointerId: number, x: number, y: number, touch: boolean) => {
+    const rt = runtimes.get(id);
+    if (!rt?.body) return;
     if (controls) controls.enabled = false;
-    drag.current = { id, pointerId: e.pointerId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, touch: e.pointerType !== 'mouse' };
+    drag.current = { id, pointerId, x, y, touch };
     rt.mode = 'drag';
     rt.body.setBodyType(KINEMATIC as never, true);
     rt.collider?.setCollisionGroups(NO_HIT);
@@ -412,6 +428,98 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     };
   }, [runtimes, controls, gl]);
 
+  // Phone strip: swipe up and down to scroll, pull a piece to the right to take it.
+  useEffect(() => {
+    if (!stripMode) return;
+    const el = gl.domElement;
+    const inStrip = (x: number, y: number) => {
+      const rect = el.getBoundingClientRect();
+      const hh = rect.height / 2;
+      const r = stripRect(rect.width / rect.height);
+      const sx = (x - rect.left - rect.width / 2) / hh, sy = -(y - rect.top - hh) / hh;
+      return openRef.current >= 0 && sx >= r.x0 - 0.04 && sx <= r.x1 + 0.04 && sy >= r.y0 - 0.04 && sy <= r.y1 + 0.04;
+    };
+    // On the canvas itself, so it runs before r3f (which listens on the parent) calls startDrag.
+    const down = (e: PointerEvent) => {
+      if (drag.current || swipe.current || !inStrip(e.clientX, e.clientY)) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      swipe.current = { pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: performance.now(), piece: null, scrolling: false };
+      stripVel.current = 0;
+      if (controls) controls.enabled = false;
+    };
+    const move = (e: PointerEvent) => {
+      const g = swipe.current;
+      if (!g || e.pointerId !== g.pointerId) return;
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.scrolling) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (g.piece && dx > Math.abs(dy) * 0.7) {
+          swipe.current = null;
+          beginDrag(g.piece, e.pointerId, e.clientX, e.clientY, e.pointerType !== 'mouse');
+          return;
+        }
+        g.scrolling = true;
+        g.y = e.clientY;
+        g.t = performance.now();
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      const rowPx = stripRect(rect.width / rect.height).s * rect.height / 2;
+      const now = performance.now();
+      const rows = -(e.clientY - g.y) / rowPx;
+      strip.scroll += rows;
+      stripVel.current = THREE.MathUtils.lerp(stripVel.current, rows / Math.max(0.008, (now - g.t) / 1000), 0.6);
+      g.y = e.clientY; g.t = now;
+    };
+    const up = (e: PointerEvent) => {
+      const g = swipe.current;
+      if (!g || e.pointerId !== g.pointerId) return;
+      swipe.current = null;
+      if (!g.scrolling || performance.now() - g.t > 120) stripVel.current = 0;
+      if (!drag.current && controls) controls.enabled = true;
+    };
+    el.addEventListener('pointerdown', down);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [stripMode, gl, controls]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Strip bookkeeping, once a frame: pack the remaining pieces into consecutive rows (placed ones
+   * leave no gap), glide the scroll with inertia inside its limits, and shift the globe right of the strip.
+   */
+  const stripFrame = (aspect: number, dt: number, camDist: number) => {
+    const extra = runtimes as unknown as { order: string[] };
+    let n = 0;
+    let bursting = false;
+    for (const id of extra.order) {
+      const rt = runtimes.get(id);
+      if (!rt || rt.mode === 'done' || rt.mode === 'snap') continue;
+      if (rt.mode === 'burst') bursting = true;
+      rt.batchSlot = n++;
+    }
+    // Everything has landed: deal the whole heap into the strip.
+    if (!bursting && openRef.current < 0 && n > 0) openBatch(0);
+    const r = stripRect(aspect);
+    const maxScroll = Math.max(0, n - (r.y1 - r.y0) / r.s + 0.15);
+    if (!swipe.current?.scrolling) {
+      strip.scroll += stripVel.current * dt;
+      stripVel.current *= Math.pow(0.04, dt);
+      const over = strip.scroll < 0 ? strip.scroll : strip.scroll > maxScroll ? strip.scroll - maxScroll : 0;
+      if (over) { strip.scroll -= over * Math.min(1, dt * 10); stripVel.current *= 0.6; }
+    }
+    // Picture shifted right so the globe's right limb stays on screen, at least a fifth of the strip.
+    const R = 1 / (Math.sqrt(Math.max(1.05, camDist * camDist - 1)) * HALF_FOV_TAN);
+    view.side = THREE.MathUtils.clamp(aspect - 0.03 - R, r.s * 0.2, r.s * 0.5);
+    strip.side = view.sideNow;
+  };
+
   // Hard mode: wheel or the on-screen buttons twist the piece that is being held.
   useEffect(() => {
     const el = gl.domElement;
@@ -442,6 +550,11 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   }, [gl, runtimes, difficulty]);
 
   useEffect(() => () => { view.focus.set(0, 0, 0); }, []);
+  useEffect(() => {
+    strip.on = stripMode;
+    strip.scroll = 0;
+    return () => { strip.on = false; strip.scroll = 0; strip.side = 0; view.side = 0; };
+  }, [stripMode]);
   // Whole world: the piles lie on the desk, and the desk hides once the camera dips below it.
   // Keep the camera above the table top so the piles never float in an empty room.
   useEffect(() => {
@@ -453,15 +566,15 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     const now = performance.now() / 1000;
     const aspect = size.width / size.height;
     // Zoom toward the piles. Held at the origin while the opening glide is still running.
-    tableFocus(view.dist, worldMode && !camTween.current, view.focus);
+    tableFocus(view.dist, worldMode && !stripMode && !camTween.current, view.focus);
 
     // Camera glide.
     const tw = camTween.current;
     if (tw) {
       tw.t = Math.min(1, tw.t + dt / 1.4);
       const k = tw.t * tw.t * (3 - 2 * tw.t);
-      const dist = THREE.MathUtils.lerp(tw.from.length(), worldMode ? WORLD_DIST : puzzleCameraDistance(aspect, frame.w, frame.h), k);
-      _v.copy(tw.from).normalize().lerp(worldMode ? WORLD_AIM : frame.aim, k).normalize().multiplyScalar(dist);
+      const dist = THREE.MathUtils.lerp(tw.from.length(), stripMode ? STRIP_DIST : worldMode ? WORLD_DIST : puzzleCameraDistance(aspect, frame.w, frame.h), k);
+      _v.copy(tw.from).normalize().lerp(stripMode ? STRIP_AIM : worldMode ? WORLD_AIM : frame.aim, k).normalize().multiplyScalar(dist);
       camera.position.copy(_v);
       camera.lookAt(0, 0, 0);
       controls?.update();
@@ -492,6 +605,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       const t = depth / Math.max(0.05, _ray.ray.direction.dot(_fwd));
       planePoint.copy(_ray.ray.direction).multiplyScalar(t).add(_ray.ray.origin);
     }
+
+    if (stripMode) stripFrame(aspect, dt, camDist);
 
     for (const rt of runtimes.values()) {
       const { body, mesh, piece } = rt;
@@ -591,6 +706,13 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
         body.setNextKinematicTranslation(_v);
         body.setNextKinematicRotation(_q);
         rt.scale = motion.scale;
+        if (stripMode && (rt.mode === 'park' || (rt.mode === 'deal' && rt.opening))) {
+          // Rows scrolled past the strip's ends shrink away; hidden ones can't be grabbed.
+          const vis = stripVisibility(rt.batchSlot, aspect);
+          const k = rt.mode === 'park' ? vis : THREE.MathUtils.lerp(1, vis, THREE.MathUtils.clamp((now - rt.t0) / 0.55, 0, 1));
+          rt.scale *= Math.max(1e-3, k);
+          mesh.visible = k > 0.02;
+        } else if (!mesh.visible) mesh.visible = true;
         mesh.scale.setScalar(rt.scale);
         // The grab handle is generous for specks on the desk, but in the side tray the piece is
         // already blown up to its slot: there a big handle would cover the neighbours.
@@ -720,7 +842,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     // A little behind the pieces' plane; scaled so layout units stay view half-heights.
     const depth = b.depth * 1.04;
     m.quaternion.copy(camera.quaternion);
-    m.position.set(0, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
+    m.position.set(-strip.side * depth * HALF_FOV_TAN, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
     m.scale.setScalar(depth * HALF_FOV_TAN);
     panelMat.opacity = 0.62 * f;
   });

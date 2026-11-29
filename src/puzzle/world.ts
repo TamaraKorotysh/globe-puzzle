@@ -12,6 +12,9 @@ export const BATCH_PHONE = 12;
 /** Look down onto the desk, so the batches in front of the globe stay on screen. */
 export const WORLD_AIM = new THREE.Vector3(0.1, 0.78, 0.62).normalize();
 export const WORLD_DIST = 5.35;
+/** Phone strip: no piles to look down on, so a gentler three-quarter view from further back. */
+export const STRIP_AIM = new THREE.Vector3(0.1, 0.42, 0.9).normalize();
+export const STRIP_DIST = 6.2;
 /** Room-space point a close zoom approaches: the piles in front of the globe, not the globe's centre. */
 export const WORLD_FOCUS = new THREE.Vector3(0, -1.38, 1.15);
 
@@ -94,6 +97,31 @@ function stackPlace(batchIndex: number, slot: number, totalBatches: number, wide
   return out;
 }
 
+/**
+ * Phones in portrait: one tall strip along the left edge instead of trays above and below.
+ * Every piece of the world sits in it at once, one per row, and the strip scrolls with a swipe.
+ * `scroll` is in rows; `side` is how far the picture is shifted right (view half-heights), so a
+ * slot placed in camera space has to be moved back by it to land on the strip.
+ */
+export const strip = { on: false, scroll: 0, side: 0 };
+/** Strip rectangle in screen half-heights (x across, y up), clear of the title bar and counter. */
+export function stripRect(aspect: number) {
+  const x0 = -aspect * 0.97;
+  const w = aspect * 0.56;
+  return { x0, x1: x0 + w, y0: -0.97, y1: 0.56, s: w };
+}
+/** Screen position (half-heights) of row k of the strip after scrolling. */
+export function stripSlot(k: number, aspect: number) {
+  const r = stripRect(aspect);
+  return { x: (r.x0 + r.x1) / 2, y: r.y1 - r.s / 2 - (k - strip.scroll) * r.s, r: r.s * 0.47, rect: r };
+}
+/** 1 inside the strip, fading to 0 as a row's centre leaves through the top or bottom edge. */
+export function stripVisibility(k: number, aspect: number) {
+  const { y, rect } = stripSlot(k, aspect);
+  const inside = Math.min(rect.y1 - y, y - rect.y0) / (rect.s * 0.5);
+  return THREE.MathUtils.clamp(inside, 0, 1);
+}
+
 /** Distance of the open batch's plane from the camera: between the camera and the globe. */
 function raisedDepth(dist: number) {
   return Math.max(0.45, (dist - 1) * 0.55);
@@ -105,6 +133,10 @@ function raisedDepth(dist: number) {
  * half-heights, plus the plane's distance from the camera.
  */
 export function raisedSlot(slot: number, batch: number, aspect: number, dist: number) {
+  if (strip.on) {
+    const k = stripSlot(slot, aspect);
+    return { x: k.x - strip.side, y: k.y, r: k.r, depth: raisedDepth(dist) };
+  }
   const t = trayLayout(aspect, batch);
   const [x, y] = t.slots[Math.min(slot, t.slots.length - 1)] ?? [0, 0];
   return { x, y, r: t.r, depth: raisedDepth(dist) };
@@ -112,6 +144,10 @@ export function raisedSlot(slot: number, batch: number, aspect: number, dist: nu
 
 /** Tray bands for the backing panel of the open batch (view half-heights) and their depth. */
 export function raisedBands(batch: number, aspect: number, dist: number) {
+  if (strip.on) {
+    const r = stripRect(aspect);
+    return { bands: [{ x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1 }], depth: raisedDepth(dist) };
+  }
   return { bands: trayLayout(aspect, batch).bands, depth: raisedDepth(dist) };
 }
 

@@ -16,6 +16,7 @@
   "scatterWorld": "Scatter the whole world",
   "worldBlurb": "The hardest level. The pieces fall onto the table in batches.",
   "worldHint": "Click a batch in front of the globe — it lifts its pieces",
+  "worldHintStrip": "Swipe the strip on the left up and down, pull a piece right onto the globe",
   "batch": "Batch",
   "chooseRegion": "What shall we assemble?",
   "start": "Start",
