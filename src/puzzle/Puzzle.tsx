@@ -348,6 +348,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   };
 
   const drag = useRef<{ id: string; pointerId: number; x: number; y: number; touch: boolean } | null>(null);
+  const picked = useRef<string | null>(null);
   const swipe = useRef<{ pointerId: number; x0: number; y0: number; y: number; t: number; piece: string | null; scrolling: boolean } | null>(null);
   const stripVel = useRef(0);
   const slotRefs = useRef(new Map<string, THREE.Mesh>());
@@ -386,6 +387,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     if (!rt?.body) return;
     if (controls) controls.enabled = false;
     drag.current = { id, pointerId, x, y, touch };
+    picked.current = id;
     rt.mode = 'drag';
     rt.body.setBodyType(KINEMATIC as never, true);
     rt.collider?.setCollisionGroups(NO_HIT);
@@ -525,13 +527,25 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   };
 
   // Hard mode: wheel or the on-screen buttons twist the piece that is being held.
+  // A mouse can't hold a piece and click a button at once, so the buttons and Q/E also turn the
+  // piece picked last (it waits enlarged in the tray), or the first one in the tray if none was.
   useEffect(() => {
     const el = gl.domElement;
     const apply = (delta: number) => {
+      if (difficulty !== 'hard') return;
       const d = drag.current;
-      if (!d || difficulty !== 'hard') return;
-      const rt = runtimes.get(d.id);
-      if (rt && rt.mode === 'drag') rt.twist += delta;
+      if (d) {
+        const rt = runtimes.get(d.id);
+        if (rt && rt.mode === 'drag') rt.twist += delta;
+        return;
+      }
+      const inTray = (rt?: Runtime) => !!rt && (rt.mode === 'park' || rt.mode === 'fly');
+      let rt = picked.current ? runtimes.get(picked.current) : undefined;
+      if (!inTray(rt)) {
+        rt = [...runtimes.values()].filter((r) => inTray(r)).sort((a, b) => a.slot - b.slot)[0];
+        picked.current = rt?.piece.id ?? null;
+      }
+      if (rt) rt.twist += delta;
     };
     const wheel = (e: WheelEvent) => {
       if (!drag.current || difficulty !== 'hard') return;
@@ -621,7 +635,9 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
         body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         continue;
       }
-      const parkScale = Math.min(3, (slotR * 0.95) / piece.radius);
+      // In hard mode the piece the rotate buttons act on sits a bit larger in its slot.
+      const chosen = difficulty === 'hard' && !worldMode && picked.current === piece.id ? 1.18 : 1;
+      const parkScale = Math.min(3 * chosen, (slotR * 0.95 * chosen) / piece.radius);
       // Tilted and slowly rocking in the tray, so the crystal walls show and catch the light.
       // Phones tilt less: at that size a steep tilt shows mostly the edge, not the map.
       _tilt.setFromEuler(_eul.set((aspect < 1 ? 0.28 : 0.5) + 0.12 * Math.sin(now * 0.9 + rt.slot), 0.25 * Math.sin(now * 0.6 + rt.slot * 1.7), 0));
