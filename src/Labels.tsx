@@ -782,10 +782,12 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
   const contains = (x: number, y: number) => inPoly(x, y, best!);
   // Principal axis of the interior samples: how long and thin the country is, and which way.
   let axisDeg = 0, elong = 1;
+  let middleOf: { lon: number; lat: number } | null = null;
   if (pts.length >= 6) {
     let mx = 0, my = 0;
     for (const [x, y] of pts) { mx += x; my += y; }
     mx /= pts.length; my /= pts.length;
+    middleOf = { lon: mx / midCos, lat: my };
     let sxx = 0, syy = 0, sxy = 0;
     for (const [x, y] of pts) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
     const tr = sxx + syy, det = sxx * syy - sxy * sxy;
@@ -802,6 +804,18 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
   // Too small or thin for the name: keep a spot anyway, the name will spill over it.
   const middle = { lon: (minX + maxX) / 2, lat: (minY + maxY) / 2, theta: 0, along: 0, across: 0, spots: [] as Spot[], contains };
   if (!center) return middle;
+  // Aim at the middle of the country, not its widest part: the deepest point sits in northern
+  // Mexico and eastern China. Walk from the middle toward the deepest point only as far as needed
+  // for the name to have room.
+  let anchor = { lon: center.lon, lat: center.lat };
+  if (middleOf) {
+    for (const t of [0, 0.25, 0.5, 0.75]) {
+      const lon = middleOf.lon + (center.lon - middleOf.lon) * t;
+      const lat = middleOf.lat + (center.lat - middleOf.lat) * t;
+      const room = place(inside, lon, lat, 45, 30);
+      if (room && Math.min(room.along, room.across) >= center.depth * 0.55) { anchor = { lon, lat }; break; }
+    }
+  }
   type Scored = Spot & { fit: number };
   const hold: { spot: Scored | null; level: Scored | null } = { spot: null, level: null };
   const consider = (lon: number, lat: number) => {
@@ -811,7 +825,7 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
       { theta: room.theta, along: room.along, across: room.across },
       { theta: room.theta === 0 ? Math.PI / 2 : 0, along: room.across, across: room.along },
     ];
-    const dist = Math.hypot((lon - center!.lon) * Math.cos(center!.lat * DEG), lat - center!.lat);
+    const dist = Math.hypot((lon - anchor.lon) * Math.cos(anchor.lat * DEG), lat - anchor.lat);
     // Close to the middle, slanted baselines too: Mexico, Chile, Italy, Japan read along their length.
     if (dist < 0.7) {
       for (const deg of slants) {
@@ -829,8 +843,8 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
       if (o.theta === 0 && fit > 0 && (!hold.level || score > hold.level.fit)) hold.level = s;
     }
   };
-  for (let dy = -1.2; dy <= 1.2; dy += 0.4) for (let dx = -1.2; dx <= 1.2; dx += 0.4) consider(center.lon + dx, center.lat + dy);
-  if (!hold.spot || hold.spot.fit <= 0) return { ...middle, lon: center.lon, lat: center.lat };
+  for (let dy = -1.2; dy <= 1.2; dy += 0.4) for (let dx = -1.2; dx <= 1.2; dx += 0.4) consider(anchor.lon + dx, anchor.lat + dy);
+  if (!hold.spot || hold.spot.fit <= 0) return { ...middle, lon: anchor.lon, lat: anchor.lat };
   const spots = hold.level && hold.level !== hold.spot ? [hold.level, hold.spot] : [hold.spot];
   return { ...hold.spot, spots, slant, contains: (x: number, y: number) => inPoly(x, y, best) };
 }
