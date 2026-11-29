@@ -96,11 +96,13 @@ const countries = {}, noCap = [], noFlag = [];
 const RU_NAME_FIX = {
   BLR: 'Беларусь', TKM: 'Туркменистан', MDA: 'Молдова', KGZ: 'Кыргызстан',
   CYM: 'Острова Кайман', IMN: 'Остров Мэн', NFK: 'Остров Норфолк',
-  FSM: 'Федеративные Штаты Микронезии',
+  FSM: 'Микронезия', CHN: 'Китай', KOR: 'Южная Корея', HTI: 'Гаити', KOS: 'Косово',
+  CYN: 'Северный Кипр', COD: 'ДР Конго', TCA: 'Острова Тёркс и Кайкос',
   SHN: 'Острова Святой Елены, Вознесения и Тристан-да-Кунья',
 };
 const EN_NAME_FIX = {
-  CIV: 'Côte d’Ivoire',
+  CIV: 'Côte d’Ivoire', CHN: 'China', CZE: 'Czechia', FSM: 'Micronesia', CYN: 'Northern Cyprus',
+  COD: 'DR Congo', USA: 'United States', TUR: 'Türkiye', CPV: 'Cabo Verde', TLS: 'Timor-Leste', ALD: 'Åland Islands',
   SHN: 'Saint Helena, Ascension and Tristan da Cunha',
 };
 // Capitals Natural Earth still has wrong, or omits. Coordinates are the city itself.

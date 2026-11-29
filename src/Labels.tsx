@@ -49,6 +49,34 @@ const countryStep = (area: number) => (area >= 2e6 ? 0 : area >= 4e5 ? 1 : area 
 const SEA_STEPS: Record<number, number[]> = { 1: [24, 20, 16], 2: [16.5, 14], 3: [13.5, 12] };
 const CURRENT_STEPS = [12.5, 11.5];
 
+/**
+ * A name that cannot fit inside its outline (islands, narrow or small countries) is laid over
+ * the country instead, spilling onto the water, a little later in the zoom ladder than its area
+ * alone would say. The floor lets even the smallest ones appear at the closest zoom.
+ */
+const spillArea = (area: number) => Math.max(area / 8, 1.2e4);
+
+/** Atlas-style short forms for the globe only; the card keeps the full name. */
+const SHORT: Record<string, { ru: string; en: string }> = {
+  ARE: { ru: 'ОАЭ', en: 'UAE' },
+  BIH: { ru: 'Босния и Герц.', en: 'Bosnia and Herz.' },
+  MKD: { ru: 'Сев. Македония', en: 'N. Macedonia' },
+  GNQ: { ru: 'Экв. Гвинея', en: 'Eq. Guinea' },
+  CAF: { ru: 'ЦАР', en: 'C.A.R.' },
+  SGS: { ru: 'Южная Георгия', en: 'South Georgia' },
+  SHN: { ru: 'Остров Святой Елены', en: 'Saint Helena' },
+  IOT: { ru: 'Чагос (Брит.)', en: 'Chagos (UK)' },
+  ATF: { ru: 'Франц. Южные земли', en: 'French Southern Lands' },
+  IOA: { ru: 'Острова Кокосовые и Рождества', en: 'Cocos and Christmas Is.' },
+  HMD: { ru: 'Острова Херд и Макдональд', en: 'Heard and McDonald Is.' },
+  VIR: { ru: 'Виргинские о-ва (США)', en: 'U.S. Virgin Is.' },
+  VGB: { ru: 'Виргинские о-ва (Брит.)', en: 'British Virgin Is.' },
+  MNP: { ru: 'Сев. Марианские о-ва', en: 'N. Mariana Is.' },
+  VCT: { ru: 'Сент-Винсент и Гренадины', en: 'St. Vincent and Gren.' },
+  STP: { ru: 'Сан-Томе и Принсипи', en: 'São Tomé and Príncipe' },
+  ATC: { ru: 'Ашмор и Картье', en: 'Ashmore and Cartier' },
+};
+
 interface Item {
   id: string;
   name: { ru: string; en: string };
@@ -234,10 +262,11 @@ export default function Labels({ world, lang, hidden, seaLabels, antique }: Prop
     const list: Item[] = [];
     for (const c of world.countries) {
       if (isDisputedZone(c.id) || !countries[c.id]) continue;
-      const spot = countrySpot(c.polys, countries[c.id].name);
+      const name = SHORT[c.id] ?? countries[c.id].name;
+      const spot = countrySpot(c.polys, name);
       if (!spot) continue;
       list.push({
-        id: c.id, name: countries[c.id].name, area: c.areaKm2,
+        id: c.id, name, area: c.areaKm2,
         lon: spot.lon, lat: spot.lat, theta: spot.theta, along: spot.along, across: spot.across,
         contains: spot.contains, kind: 'country', spots: spot.spots, rank: 0, warm: false,
       });
@@ -396,11 +425,15 @@ function layout(
   const boxes: Box[] = [];
   const out: Placed[] = [];
   for (const it of items) {
-    if (it.area < threshold || hidden?.has(it.id)) continue;
+    if (hidden?.has(it.id)) continue;
+    const canSpill = it.kind === 'country' && spillArea(it.area) >= threshold;
+    if (it.area < threshold && !canSpill) continue;
     const look = lookOf(it, antique);
     let text = it.name[lang];
     if (look.upper) text = text.toLocaleUpperCase(lang === 'ru' ? 'ru' : 'en');
-    const fitted = fit(ctx, text, it, look, look.steps.map((s) => s * perCss));
+    const sizes = look.steps.map((s) => s * perCss);
+    const fitted = (it.area >= threshold ? fit(ctx, text, it, look, sizes) : null)
+      ?? (canSpill ? spill(ctx, text, it, look, sizes) : null);
     if (!fitted) continue;
     const { px, total, track, lon, lat, theta } = fitted;
     const box = bounds(lon, lat, theta, total, px);
@@ -540,6 +573,17 @@ function fit(ctx: CanvasRenderingContext2D, text: string, it: Item, look: Look, 
     }
   }
   return null;
+}
+
+/** Over the country, at the smallest step, free to run onto the water around it. */
+function spill(ctx: CanvasRenderingContext2D, text: string, it: Item, look: Look, sizes: number[]) {
+  const px = sizes[sizes.length - 1];
+  const track = Math.min(look.tracking, 0.06);
+  let total = 0;
+  for (const g of text) total += advance(ctx, g, px, look) + px * track;
+  const cos = Math.max(0.08, Math.abs(Math.cos(it.lat * DEG)));
+  if (((total * 180) / H) / cos > 120 || Math.abs(it.lat) > 82) return null;
+  return { px, total, track, lon: it.lon, lat: it.lat, theta: 0 };
 }
 
 /** Current names sit just beside the ribbon, still on the surface. */
@@ -685,7 +729,14 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
       if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
       if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
     }
-    if (maxX - minX > 180) continue;
+    if (maxX - minX > 180) {
+      // A ring around a pole (Antarctica): the lon/lat search below cannot handle it.
+      if (Math.max(Math.abs(minY), Math.abs(maxY)) > 85) {
+        const cap = polarSpot(poly, name);
+        if (cap) return cap;
+      }
+      continue;
+    }
     const area = (maxX - minX) * Math.cos(((minY + maxY) / 2) * DEG) * (maxY - minY);
     if (area > bestArea) { bestArea = area; best = poly; }
   }
@@ -708,7 +759,10 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
     const depth = Math.min(room.along, room.across);
     if (!center || depth > center.depth) center = { lon, lat, depth };
   }
-  if (!center) return null;
+  const contains = (x: number, y: number) => inPoly(x, y, best!);
+  // Too small or thin for the name: keep a spot anyway, the name will spill over it.
+  const middle = { lon: (minX + maxX) / 2, lat: (minY + maxY) / 2, theta: 0, along: 0, across: 0, spots: [] as Spot[], contains };
+  if (!center) return middle;
   type Scored = Spot & { fit: number };
   const hold: { spot: Scored | null; level: Scored | null } = { spot: null, level: null };
   const consider = (lon: number, lat: number) => {
@@ -728,9 +782,30 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
     }
   };
   for (let dy = -1.2; dy <= 1.2; dy += 0.4) for (let dx = -1.2; dx <= 1.2; dx += 0.4) consider(center.lon + dx, center.lat + dy);
-  if (!hold.spot || hold.spot.fit <= 0) return null;
+  if (!hold.spot || hold.spot.fit <= 0) return { ...middle, lon: center.lon, lat: center.lat };
   const spots = hold.level && hold.level !== hold.spot ? [hold.level, hold.spot] : [hold.spot];
   return { ...hold.spot, spots, contains: (x: number, y: number) => inPoly(x, y, best) };
+}
+
+/** Polar cap: the name runs along a parallel, at the spot where it fits largest. */
+function polarSpot(poly: Poly, name: { ru: string; en: string }) {
+  const inside = (x: number, y: number) => inPoly(x, y, poly);
+  const south = poly[0].reduce((m, p) => Math.min(m, p[1]), 90) < -85;
+  const aspect = labelAspect(name);
+  const all: (Spot & { fit: number; a: number })[] = [];
+  for (let a = 72; a <= 82; a += 2) for (let lon = -180; lon < 180; lon += 10) {
+    const lat = south ? -a : a;
+    if (!inside(lon, lat)) continue;
+    const c = clearance(inside, lon, lat, 1, 0, 0, 1, 120, 8);
+    const fit = fittedHalf(inside, lon, lat, 0, c.along, c.across, aspect);
+    if (fit > 0) all.push({ lon, lat, theta: 0, along: c.along, across: c.across, fit, a });
+  }
+  if (!all.length) return null;
+  // Nearer the pole reads as the middle of the cap; the coast band only wins if it is much roomier.
+  const top = Math.max(...all.map((s) => s.fit));
+  const best = all.filter((s) => s.fit >= top * 0.6)
+    .sort((x, y) => y.a - x.a || y.fit - x.fit)[0];
+  return { ...best, spots: [best], contains: inside };
 }
 
 /** Largest half-height, in degrees, at which the name's rectangle stays inside. */
