@@ -55,6 +55,8 @@ interface Props {
   onSelect: (id: string | null) => void;
   /** Countries not drawn on the globe (puzzle pieces render them instead). */
   hiddenIds?: Set<string>;
+  /** In a puzzle: countries already put back, labeled on the globe when they fit. */
+  labelIds?: Set<string>;
   /** Initial camera position. */
   cameraPos?: [number, number, number];
   /** Freeze auto-rotation (comparison screenshots). */
@@ -140,7 +142,7 @@ function CameraLight({ intensity = 1.6 }: { intensity?: number }) {
   return <directionalLight ref={light} intensity={intensity} />;
 }
 
-function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locked, pulseIds, showBorders = true, bare = false, children }: Props) {
+function Scene({ world, style, lang, selected, onSelect, hiddenIds, labelIds, still, locked, pulseIds, showBorders = true, bare = false, children }: Props) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [autoRotate, setAutoRotate] = useState(!still);
   const colors = useCountryColors(world, style);
@@ -279,7 +281,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
       )}
 
       {!locked && <Currents style={style} />}
-      {!locked && <Labels world={world} lang={lang} hidden={hiddenIds} seaLabels antique={!!style.antique} />}
+      <Labels world={world} lang={lang} hidden={hiddenIds} only={locked ? labelIds ?? new Set() : undefined} seaLabels={!locked} antique={!!style.antique} />
       {children}
 
       {selectedCapital && <CapitalMarker lonLat={selectedCapital} />}

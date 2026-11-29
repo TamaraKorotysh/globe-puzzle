@@ -114,6 +114,18 @@ export default function App() {
     for (const id of puzzle.remaining) for (const c of puzzle.covers[id] ?? []) s.add(c);
     return s;
   }, [puzzle]);
+  // Countries already put back get their name on the globe. The one showing the clickable
+  // name tag right now is left out, so the two don't overlap.
+  const [tagged, setTagged] = useState<string | null>(null);
+  const labelIds = useMemo(() => {
+    if (!puzzle) return undefined;
+    const s = new Set<string>();
+    for (const [id, cs] of Object.entries(puzzle.covers)) {
+      if (puzzle.remaining.has(id) || id === tagged) continue;
+      for (const c of cs) s.add(c);
+    }
+    return s;
+  }, [puzzle, tagged]);
   const region = puzzle ? regionById(puzzle.region) : null;
   const best = puzzle ? bestTime(records, puzzle.region, puzzle.difficulty) : null;
 
@@ -137,13 +149,13 @@ export default function App() {
     <div className="app">
       {world ? (
         <Globe world={world} style={style} lang={lang} selected={selected} onSelect={setSelected}
-          locked={!!puzzle && !done} hiddenIds={hiddenIds} pulseIds={puzzle?.pulse}
+          locked={!!puzzle && !done} hiddenIds={hiddenIds} labelIds={labelIds} pulseIds={puzzle?.pulse}
           bare={!!puzzle && puzzle.region === 'world' && !done}>
           {puzzle && !done && (
             <Suspense fallback={null}>
               <Puzzle key={puzzle.round} world={world} style={style} region={puzzle.region} difficulty={puzzle.difficulty}
                 onInit={onInit} onPlaced={onPlaced} lang={lang} hint={puzzle.hintSignal} onInfo={setSelected}
-                onBatch={onBatch} />
+                onBatch={onBatch} onLabel={setTagged} />
             </Suspense>
           )}
         </Globe>
