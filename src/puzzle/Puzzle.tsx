@@ -36,6 +36,8 @@ interface Props {
   onInfo: (id: string) => void;
   /** Whole-world level: which batch is on the table (1-based). */
   onBatch?: (index: number, total: number) => void;
+  /** The piece whose clickable name tag is showing (null when hidden). */
+  onLabel?: (id: string | null) => void;
 }
 
 type Mode = 'fly' | 'park' | 'drag' | 'snap' | 'done' | 'burst' | 'pile' | 'deal' | 'wait';
@@ -128,7 +130,7 @@ function hitSphere(ray: THREE.Ray, r: number, out: THREE.Vector3) {
   return out.copy(ray.direction).multiplyScalar(t).add(ray.origin);
 }
 
-export default function Puzzle({ world, style, region, difficulty, onInit, onPlaced, lang, hint, onInfo, onBatch }: Props) {
+export default function Puzzle({ world, style, region, difficulty, onInit, onPlaced, lang, hint, onInfo, onBatch, onLabel }: Props) {
   const worldMode = region === 'world';
   const built = useMemo(
     () => (region === 'oceans'
@@ -170,6 +172,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   // Name of the last placed country; click → country card, click elsewhere → hide.
   // A short click that misses every piece also folds the open world-puzzle stack.
   const [label, setLabel] = useState<string | null>(null);
+  useEffect(() => { onLabel?.(label); }, [label, onLabel]);
+  useEffect(() => () => onLabel?.(null), [onLabel]);
   const pieceHit = useRef(false);
   const closeRef = useRef<() => void>(() => {});
   useEffect(() => {

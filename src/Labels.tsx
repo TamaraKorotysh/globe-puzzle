@@ -11,6 +11,8 @@ interface Props {
   lang: Lang;
   /** Ids to leave unlabeled (e.g. pieces currently off the globe). */
   hidden?: Set<string>;
+  /** If set, label only these countries (in a puzzle: the ones already put back). */
+  only?: Set<string>;
   /** Also label oceans, seas and currents. */
   seaLabels?: boolean;
   /** Dark ink on ivory paper; otherwise light ink for the dark globes. */
@@ -253,7 +255,7 @@ function unit(lon: number, lat: number, out: THREE.Vector3) {
  * Names printed on a clear shell just outside the globe, so they curve with the
  * parallels and the sphere itself hides whatever is on the far side.
  */
-export default function Labels({ world, lang, hidden, seaLabels, antique }: Props) {
+export default function Labels({ world, lang, hidden, only, seaLabels, antique }: Props) {
   const camera = useThree((s) => s.camera);
   const viewH = useThree((s) => s.size.height);
 
@@ -358,6 +360,7 @@ export default function Labels({ world, lang, hidden, seaLabels, antique }: Prop
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 45;
     let hiddenKey = '';
     if (hidden) for (const id of hidden) hiddenKey += id + ',';
+    if (only) { hiddenKey += '|only:'; for (const id of only) hiddenKey += id + ','; }
     // Sizes follow the zoom in ~7% steps, the ladder in 1/8 steps of distance.
     const sizeStep = Math.round(Math.log(Math.max(0.05, dist - radius)) * 14);
     const next = `${lang}|${antique ? 1 : 0}|${Math.round(dist * 8)}|${sizeStep}|${Math.round(viewH / 40)}|${hiddenKey}`;
@@ -368,7 +371,7 @@ export default function Labels({ world, lang, hidden, seaLabels, antique }: Prop
       // Global pixels per CSS pixel of screen at the point under the camera.
       const sd = Math.exp(sizeStep / 14);
       const degPerCss = ((2 * sd * Math.tan((fov / 2) * DEG)) / Math.max(200, viewH)) / DEG;
-      st.placed = layout(gl.whole.canvas, items, dist, degPerCss * PX_DEG, lang, !!antique, hidden);
+      st.placed = layout(gl.whole.canvas, items, dist, degPerCss * PX_DEG, lang, !!antique, hidden, only);
       st.wholeDirty = true;
       st.changedAt = now;
       relaid = true;
@@ -418,15 +421,18 @@ function layout(
   lang: Lang,
   antique: boolean,
   hidden?: Set<string>,
+  only?: Set<string>,
 ): Placed[] {
   const ctx = canvas.getContext('2d');
   if (!ctx) return [];
-  const threshold = minArea(dist);
+  // Puzzle (`only`): no zoom ladder. A put-back country is named as soon as its name fits inside it,
+  // and never spills over the water.
+  const threshold = only ? 0 : minArea(dist);
   const boxes: Box[] = [];
   const out: Placed[] = [];
   for (const it of items) {
-    if (hidden?.has(it.id)) continue;
-    const canSpill = it.kind === 'country' && spillArea(it.area) >= threshold;
+    if (hidden?.has(it.id) || (only && !only.has(it.id))) continue;
+    const canSpill = !only && it.kind === 'country' && spillArea(it.area) >= threshold;
     if (it.area < threshold && !canSpill) continue;
     const look = lookOf(it, antique);
     let text = it.name[lang];
