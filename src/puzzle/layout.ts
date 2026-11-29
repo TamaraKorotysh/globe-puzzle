@@ -59,9 +59,10 @@ export interface RegionFrame {
 }
 
 /** Camera distance so a region of angular size w × h fits between the trays. */
-export function puzzleCameraDistance(aspect: number, w: number, h: number) {
-  const needW = aspect >= 1 ? w / 0.56 : w / 0.94;
-  const needH = aspect >= 1 ? h / 0.84 : h / 0.34;
+export function puzzleCameraDistance(aspect: number, w: number, h: number, strip = false) {
+  // Phone strip: the pieces take the left 28% of the width; the region may tuck a little under it.
+  const needW = strip ? w / 0.78 : aspect >= 1 ? w / 0.56 : w / 0.94;
+  const needH = strip ? h / 0.86 : aspect >= 1 ? h / 0.84 : h / 0.34;
   const dist = Math.max(needW / (2 * TAN * aspect), needH / (2 * TAN));
   return 1 + dist;
 }

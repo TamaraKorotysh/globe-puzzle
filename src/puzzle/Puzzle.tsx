@@ -19,7 +19,7 @@ import { HALF_FOV_TAN, TRAY_DEPTH, frameFromPieces, puzzleCameraDistance, trayLa
 import { PIECE_ROTATE, type Difficulty, type RegionId } from './regions';
 import { sfx } from './sounds';
 import { view } from '../GlobeControls';
-import { BATCH_DESK, BATCH_PHONE, STRIP_AIM, STRIP_DIST, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, raisedBands, roomToWorld, strip, stripRect, stripVisibility, tableFocus, tableMotion, tableScale, worldUp } from './world';
+import { BATCH_DESK, BATCH_PHONE, STRIP_AIM, STRIP_DIST, TABLE_TOP, WORLD_AIM, WORLD_DIST, faceCamera, raisedBands, roomToWorld, strip, stripRect, stripSlot, stripVisibility, tableFocus, tableMotion, tableScale, worldUp } from './world';
 
 interface Props {
   world: WorldGeometry;
@@ -46,7 +46,6 @@ type Mode = 'fly' | 'park' | 'drag' | 'snap' | 'done' | 'burst' | 'pile' | 'deal
  * Phones in portrait: the tray holds only this many pieces at a time, so each one is big enough
  * to see. The rest wait hidden and pop out of the globe one by one as places free up.
  */
-const PHONE_TRAY = 16;
 
 interface Runtime {
   piece: Piece;
@@ -220,15 +219,12 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   );
 
   // Random tray slot per piece. Pieces past the tray's capacity wait their turn.
-  const trayCap = useMemo(() => {
-    const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
-    return worldMode || !portrait ? pieces.length : Math.min(pieces.length, PHONE_TRAY);
-  }, [pieces, worldMode]);
-  /** Whole world on a phone in portrait: all pieces in one scrolling strip on the left, no piles. */
+  /** Any puzzle on a phone in portrait: all pieces in one scrolling strip on the left, no piles or trays. */
   const stripMode = useMemo(
-    () => worldMode && typeof window !== 'undefined' && window.innerWidth < window.innerHeight,
-    [worldMode],
+    () => typeof window !== 'undefined' && window.innerWidth < window.innerHeight,
+    [],
   );
+  const trayCap = pieces.length;
   const runtimes = useMemo(() => {
     const order = pieces.map((_, i) => i).sort(() => Math.random() - 0.5);
     const now = performance.now() / 1000;
@@ -412,7 +408,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       if (rt.near) {
         rt.mode = 'snap';
         rt.t0 = performance.now() / 1000;
-      } else if (worldMode) {
+      } else if (worldMode || stripMode) {
         rt.mode = 'park';
         sfx.miss();
       } else {
@@ -443,7 +439,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       const hh = rect.height / 2;
       const r = stripRect(rect.width / rect.height);
       const sx = (x - rect.left - rect.width / 2) / hh, sy = -(y - rect.top - hh) / hh;
-      return openRef.current >= 0 && sx >= r.x0 - 0.04 && sx <= r.x1 + 0.04 && sy >= r.y0 - 0.04 && sy <= r.y1 + 0.04;
+      return (!worldMode || openRef.current >= 0) && sx >= r.x0 - 0.04 && sx <= r.x1 + 0.04 && sy >= r.y0 - 0.04 && sy <= r.y1 + 0.04;
     };
     // On the canvas itself, so it runs before r3f (which listens on the parent) calls startDrag.
     const down = (e: PointerEvent) => {
@@ -501,17 +497,20 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
    * leave no gap), glide the scroll with inertia inside its limits, and shift the globe right of the strip.
    */
   const stripFrame = (aspect: number, dt: number, camDist: number) => {
-    const extra = runtimes as unknown as { order: string[] };
+    // A continent keeps its random tray order; the world deals in the order it was shuffled.
+    const order = worldMode
+      ? (runtimes as unknown as { order: string[] }).order
+      : [...runtimes.values()].sort((a, b) => a.slot - b.slot).map((r) => r.piece.id);
     let n = 0;
     let bursting = false;
-    for (const id of extra.order) {
+    for (const id of order) {
       const rt = runtimes.get(id);
       if (!rt || rt.mode === 'done' || rt.mode === 'snap') continue;
       if (rt.mode === 'burst') bursting = true;
       rt.batchSlot = n++;
     }
     // Everything has landed: deal the whole heap into the strip.
-    if (!bursting && openRef.current < 0 && n > 0) openBatch(0);
+    if (worldMode && !bursting && openRef.current < 0 && n > 0) openBatch(0);
     const r = stripRect(aspect);
     const maxScroll = Math.max(0, n - (r.y1 - r.y0) / r.s + 0.15);
     if (!swipe.current?.scrolling) {
@@ -521,8 +520,9 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       if (over) { strip.scroll -= over * Math.min(1, dt * 10); stripVel.current *= 0.6; }
     }
     // Picture shifted right so the globe's right limb stays on screen, at least a fifth of the strip.
+    // A continent is framed in the free part of the screen, so centre the picture there.
     const R = 1 / (Math.sqrt(Math.max(1.05, camDist * camDist - 1)) * HALF_FOV_TAN);
-    view.side = THREE.MathUtils.clamp(aspect - 0.03 - R, r.s * 0.2, r.s * 0.5);
+    view.side = worldMode ? THREE.MathUtils.clamp(aspect - 0.03 - R, r.s * 0.2, r.s * 0.5) : (r.x1 + aspect) / 2;
     strip.side = view.sideNow;
   };
 
@@ -542,7 +542,9 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       const inTray = (rt?: Runtime) => !!rt && (rt.mode === 'park' || rt.mode === 'fly');
       let rt = picked.current ? runtimes.get(picked.current) : undefined;
       if (!inTray(rt)) {
-        rt = [...runtimes.values()].filter((r) => inTray(r)).sort((a, b) => a.slot - b.slot)[0];
+        // In the phone strip: the row nearest the top of what is scrolled into view.
+        const key = (r: Runtime) => (stripMode ? Math.abs(r.batchSlot - strip.scroll) : r.slot);
+        rt = [...runtimes.values()].filter((r) => inTray(r)).sort((a, b) => key(a) - key(b))[0];
         picked.current = rt?.piece.id ?? null;
       }
       if (rt) rt.twist += delta;
@@ -565,7 +567,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       window.removeEventListener('keydown', key);
       window.removeEventListener(PIECE_ROTATE, spin);
     };
-  }, [gl, runtimes, difficulty]);
+  }, [gl, runtimes, difficulty, stripMode]);
 
   useEffect(() => () => { view.focus.set(0, 0, 0); }, []);
   useEffect(() => {
@@ -591,8 +593,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     if (tw) {
       tw.t = Math.min(1, tw.t + dt / 1.4);
       const k = tw.t * tw.t * (3 - 2 * tw.t);
-      const dist = THREE.MathUtils.lerp(tw.from.length(), stripMode ? STRIP_DIST : worldMode ? WORLD_DIST : puzzleCameraDistance(aspect, frame.w, frame.h), k);
-      _v.copy(tw.from).normalize().lerp(stripMode ? STRIP_AIM : worldMode ? WORLD_AIM : frame.aim, k).normalize().multiplyScalar(dist);
+      const dist = THREE.MathUtils.lerp(tw.from.length(), worldMode ? (stripMode ? STRIP_DIST : WORLD_DIST) : puzzleCameraDistance(aspect, frame.w, frame.h, stripMode), k);
+      _v.copy(tw.from).normalize().lerp(worldMode ? (stripMode ? STRIP_AIM : WORLD_AIM) : frame.aim, k).normalize().multiplyScalar(dist);
       camera.position.copy(_v);
       camera.lookAt(0, 0, 0);
       controls?.update();
@@ -768,6 +770,32 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
 
       // fly / park: spring towards the tray slot.
       const age = now - rt.t0;
+
+      // Continent on a phone: after the burst the piece glides into its row of the left strip.
+      // No physics there, the rows scroll faster than a spring could follow.
+      if (stripMode && !worldMode) {
+        if (rt.mode === 'fly') {
+          if (age < 0.45) continue;
+          rt.mode = 'park';
+          body.setBodyType(KINEMATIC as never, true);
+          rt.collider?.setCollisionGroups(NO_HIT);
+        }
+        const row = stripSlot(rt.batchSlot, aspect);
+        const target = _v.copy(camera.position).addScaledVector(_right, (row.x - strip.side) * hh).addScaledVector(_up, row.y * hh).addScaledVector(_fwd, depth);
+        const cur = body.translation();
+        const k = 1 - Math.pow(0.0005, dt);
+        body.setNextKinematicTranslation(_w.set(cur.x, cur.y, cur.z).lerp(target, k));
+        const r = body.rotation();
+        body.setNextKinematicRotation(_q.set(r.x, r.y, r.z, r.w).slerp(parkQuat, k));
+        const chosen = difficulty === 'hard' && picked.current === piece.id ? 1.18 : 1;
+        const want = Math.min(8 * chosen, (row.r * hh * 0.95 * chosen) / piece.radius);
+        rt.scale = THREE.MathUtils.lerp(rt.scale, want, Math.min(1, dt * 6));
+        // Rows scrolled past the strip's ends shrink away; hidden ones can't be grabbed.
+        const vis = stripVisibility(rt.batchSlot, aspect);
+        mesh.scale.setScalar(rt.scale * Math.max(1e-3, vis));
+        mesh.visible = vis > 0.02;
+        continue;
+      }
       if (rt.mode === 'fly' && age > 0.45 && rt.collider) {
         rt.collider.setCollisionGroups(HIT);
         rt.mode = 'park';
@@ -818,9 +846,10 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   const aspect = size.width / size.height;
   const trayGeometry = useMemo(() => {
     const m = 0.04;
-    const shapes = trayLayout(aspect, trayCap).bands.map((b) => roundedRect(b.x0 - m, b.y0 - m, b.x1 + m, b.y1 + m, 0.06));
+    const bands = stripMode ? [stripRect(aspect)] : trayLayout(aspect, trayCap).bands;
+    const shapes = bands.map((b) => roundedRect(b.x0 - m, b.y0 - m, b.x1 + m, b.y1 + m, 0.06));
     return new THREE.ShapeGeometry(shapes, 6);
-  }, [aspect, trayCap]);
+  }, [aspect, trayCap, stripMode]);
   const trayMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: style.antique ? '#1e140c' : '#0a1226', transparent: true, opacity: 0.62, depthWrite: false }), [style]);
   const tray = useRef<THREE.Mesh>(null);
   useFrame(() => {
@@ -828,7 +857,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     if (!t) return;
     const depth = Math.max(0.15, (camera.position.length() - 1) * TRAY_DEPTH) * 1.04;
     t.quaternion.copy(camera.quaternion);
-    t.position.set(0, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
+    t.position.set(-strip.side * depth * HALF_FOV_TAN, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
     t.scale.setScalar(depth * HALF_FOV_TAN);
   });
 
