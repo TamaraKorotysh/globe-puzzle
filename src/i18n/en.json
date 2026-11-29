@@ -1,6 +1,7 @@
 {
   "title": "Globe Puzzle",
   "hint": "Drag to rotate · scroll or pinch to zoom · tap a country",
+  "samePiece": "Same puzzle piece",
   "capital": "Capital",
   "noCapital": "No permanent capital",
   "facts": "Facts",

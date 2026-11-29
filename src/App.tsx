@@ -126,6 +126,14 @@ export default function App() {
     }
     return s;
   }, [puzzle, tagged]);
+  // Countries that share the selected country's puzzle piece, named in its card.
+  const mates = useMemo(() => {
+    if (!puzzle || !selected) return undefined;
+    for (const cs of Object.values(puzzle.covers)) {
+      if (cs.length > 1 && cs.includes(selected)) return cs.filter((c) => c !== selected);
+    }
+    return undefined;
+  }, [puzzle, selected]);
   const region = puzzle ? regionById(puzzle.region) : null;
   const best = puzzle ? bestTime(records, puzzle.region, puzzle.difficulty) : null;
 
@@ -253,7 +261,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {selected && <CountryCard id={selected} onClose={close} />}
+      {selected && <CountryCard id={selected} onClose={close} mates={mates} onOpen={setSelected} />}
     </div>
   );
 }
