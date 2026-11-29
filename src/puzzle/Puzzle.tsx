@@ -442,6 +442,12 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   }, [gl, runtimes, difficulty]);
 
   useEffect(() => () => { view.focus.set(0, 0, 0); }, []);
+  // Whole world: the piles lie on the desk, and the desk hides once the camera dips below it.
+  // Keep the camera above the table top so the piles never float in an empty room.
+  useEffect(() => {
+    view.minY = worldMode ? TABLE_TOP + 0.3 : -Infinity;
+    return () => { view.minY = -Infinity; };
+  }, [worldMode]);
 
   useFrame((_, dt) => {
     const now = performance.now() / 1000;
