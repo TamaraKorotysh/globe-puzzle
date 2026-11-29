@@ -27,7 +27,7 @@
   "diffHard": "Hard",
   "diffEasyHint": "Outlines stay visible, and every piece is already turned the right way.",
   "diffNormalHint": "An outline appears once a piece is close to its place.",
-  "diffHardHint": "Pieces are twisted. While holding one, use the wheel or the ↺ ↻ buttons.",
+  "diffHardHint": "Pieces are twisted. Turn the last piece you took with ↺ ↻ or Q/E, or with the wheel while holding it.",
   "again": "Play again",
   "exit": "Exit",
   "placed": "Placed",
