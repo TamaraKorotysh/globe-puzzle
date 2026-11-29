@@ -21,6 +21,9 @@ function load(name: string, srgb: boolean) {
 }
 /** NASA Blue Marble, equirectangular 4096×2048. */
 export const earthTexture = () => (earthTex ??= load('earth.jpg', true));
+let topoTex: THREE.Texture | null = null;
+/** Land elevation (grey, ocean black), equirectangular 2048×1024, from the three-globe examples (NASA). */
+export const topoTexture = () => (topoTex ??= load('topo.png', false));
 /** Cloud cover (grey = opacity), equirectangular 2048×1024. */
 export const cloudTexture = () => (cloudTex ??= load('clouds.jpg', false));
 

@@ -89,20 +89,94 @@ export const ANTIQUE_GLSL = /* glsl */ `
     return col * (0.55 + 0.5 * max(dot(n, L), 0.0));
   }`;
 
+/**
+ * Engraved hachures (Lehmann style): short ink strokes running downhill, denser and bolder where the slope
+ * is steeper; flat plateaus stay clean. Strokes sit in cells ~7 screen px wide, so the engraving keeps its
+ * scale at any zoom (two cell levels cross-fade). Needs uTopo, EQ_GLSL and ANTIQUE_GLSL.
+ */
+const HACHURE_GLSL = /* glsl */ `
+  float topoH(vec2 uv, float lod) { return textureLod(uTopo, vec2(fract(uv.x), uv.y), lod).r; }
+  /** Downhill direction (east, north) and slope at lon/lat in degrees, smoothed to a scale of sDeg. */
+  vec3 topoSlope(float lon, float lat, float sDeg) {
+    float lod = max(0.0, log2(sDeg / 0.176));
+    vec2 uv = vec2(lon / 360.0 + 0.5, lat / 180.0 + 0.5);
+    float e = max(sDeg, 0.18) * 0.5;
+    float cl = max(cos(radians(lat)), 0.05);
+    float hx = topoH(uv + vec2(e / 360.0, 0.0), lod) - topoH(uv - vec2(e / 360.0, 0.0), lod);
+    float hy = topoH(uv + vec2(0.0, e / 180.0), lod) - topoH(uv - vec2(0.0, e / 180.0), lod);
+    vec2 g = vec2(hx / (2.0 * e * cl), hy / (2.0 * e));
+    float m = length(g);
+    return vec3(m > 1e-6 ? -g / m : vec2(0.0, -1.0), m);
+  }
+  float hachureLevel(float lon, float lat, float s) {
+    float row = floor(lat / s);
+    float latC = (row + 0.5) * s;
+    float cl = max(cos(radians(latC)), 0.05);
+    float x = lon * cl / s;
+    float col = floor(x);
+    vec2 local = vec2(fract(x) - 0.5, fract(lat / s) - 0.5);
+    vec2 cid = vec2(col, row);
+    float r1 = fract(sin(dot(cid, vec2(12.9898, 78.233)) + s) * 43758.5453);
+    float r2 = fract(sin(dot(cid, vec2(39.3468, 11.135)) + s) * 24634.6345);
+    vec2 jit = (vec2(r1, r2) - 0.5) * 0.2;
+    float lonC = (col + 0.5 + jit.x) * s / cl;
+    vec3 sl = topoSlope(lonC, latC + jit.y * s, s);
+    // Measured slope shrinks as the map is smoothed to a coarser cell, so the threshold follows the cell size.
+    float thr = 0.1 * inversesqrt(max(s / 0.35, 0.25));
+    float steep = smoothstep(thr, thr * 3.0, sl.z);
+    if (steep < 0.01) return 0.0;
+    // Stroke along the downhill direction, tapering towards its lower end.
+    vec2 d = sl.xy;
+    vec2 p = local - jit;
+    float t = dot(p, d);
+    float n = abs(dot(p, vec2(-d.y, d.x)));
+    float len = 0.47;
+    float w = mix(0.08, 0.2, steep) * (1.0 - 0.6 * smoothstep(-len, len, t));
+    float aa = fwidth(n) * 1.2;
+    float ink = (1.0 - smoothstep(w - aa, w + aa, n)) * (1.0 - smoothstep(len - 0.06, len, abs(t)));
+    return ink * (0.55 + 0.45 * steep) * step(r1, 0.3 + 0.7 * steep);
+  }
+  float hachures(vec3 n) {
+    float lon = degrees(atan(n.x, n.z));
+    float lat = degrees(asin(clamp(n.y, -1.0, 1.0)));
+    float px = max(fwidth(lat), 1e-5);
+    float level = log2(px * 9.0 / 0.25);
+    float lo = floor(level);
+    float s0 = 0.25 * exp2(lo);
+    float f = fract(level);
+    float a = hachureLevel(lon, lat, s0);
+    float b = hachureLevel(lon, lat, s0 * 2.0);
+    return mix(a, b, f) * 0.9;
+  }
+  /** Soft sepia hill shading (light from the north-west), so ranges read even before the hachures resolve. */
+  float reliefShade(vec3 n) {
+    float lon = degrees(atan(n.x, n.z));
+    float lat = degrees(asin(clamp(n.y, -1.0, 1.0)));
+    float sDeg = max(fwidth(lat) * 2.5, 0.18);
+    vec3 sl = topoSlope(lon, lat, sDeg);
+    float thr = 0.1 * inversesqrt(max(sDeg / 0.35, 0.25));
+    float m = smoothstep(thr * 0.5, thr * 3.0, sl.z);
+    float lit = dot(sl.xy, normalize(vec2(-0.7, 0.7)));
+    return m * (0.35 + 0.65 * (0.5 - 0.5 * lit));
+  }`;
+
 interface SlabOpts {
   height: number; mask: THREE.Texture; disputed?: boolean;
   /** Border mask (geo/borderMask): colour goes in a dense band along the outline, the middle stays pale. */
   borders?: THREE.Texture | null;
+  /** Elevation map: engraved hachures on mountain slopes. */
+  topo?: THREE.Texture | null;
 }
 
 /**
  * Country slab, antique look: watercolour wash of `material.color` on aged paper with the ink graticule;
  * walls are layered card with a gilt top edge. Needs the aGlobe/aPart attributes from buildSlab.
  */
-export function antiqueSlabMaterial({ height, mask, disputed, borders }: SlabOpts) {
+export function antiqueSlabMaterial({ height, mask, disputed, borders, topo }: SlabOpts) {
   const tint = !!borders;
+  const relief = !!topo;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
-  const uniforms = { uHeight: { value: height }, uMask: { value: mask }, uBorder: { value: borders ?? mask }, uLightDir: shared.uLightDir };
+  const uniforms = { uHeight: { value: height }, uMask: { value: mask }, uBorder: { value: borders ?? mask }, uTopo: { value: topo ?? mask }, uLightDir: shared.uLightDir };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -117,10 +191,12 @@ export function antiqueSlabMaterial({ height, mask, disputed, borders }: SlabOpt
         uniform float uHeight;
         uniform sampler2D uMask;
         uniform sampler2D uBorder;
+        uniform sampler2D uTopo;
         uniform vec3 uLightDir;
         varying vec3 vGlobe; varying float vPart;
         ${EQ_GLSL}
-        ${ANTIQUE_GLSL}`)
+        ${ANTIQUE_GLSL}
+        ${relief ? HACHURE_GLSL : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 gN = normalize(vGlobe);
         bool isTop = vPart < 0.5;
@@ -155,6 +231,8 @@ export function antiqueSlabMaterial({ height, mask, disputed, borders }: SlabOpt
           c = mix(c, c * vec3(0.42, 0.26, 0.14), coast * 0.7);`}
           ${disputed ? `c = vec3(0.8, 0.76, 0.66);
           c *= mix(0.7, 1.0, step(0.5, fract((vGlobe.x + vGlobe.y - vGlobe.z) * 160.0)));` : ''}
+          ${relief && !disputed ? `c = mix(c, c * vec3(0.62, 0.5, 0.38), reliefShade(gN));
+          c = mix(c, vec3(0.3, 0.19, 0.1), hachures(gN));` : ''}
           c = agedPaper(gN, c);
           vec4 ink = graticule(gN);
           diffuseColor.rgb = mix(c, ink.rgb, ink.a);
@@ -178,7 +256,7 @@ export function antiqueSlabMaterial({ height, mask, disputed, borders }: SlabOpt
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `antiqueSlab-v4-${disputed ? 1 : 0}-${tint ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `antiqueSlab-v5-${disputed ? 1 : 0}-${tint ? 1 : 0}-${relief ? 1 : 0}`;
   return mat;
 }
 

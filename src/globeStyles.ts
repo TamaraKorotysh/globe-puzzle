@@ -22,6 +22,8 @@ export interface GlobeStyle {
   antique?: boolean;
   /** Antique: colour as a dense band along borders with a pale middle (hand-coloured outline). */
   borderTint?: boolean;
+  /** Antique: engraved hachures on mountain slopes (elevation map public/textures/topo.png). */
+  hachures?: boolean;
 }
 
 export const STYLES: Record<string, GlobeStyle> = {
@@ -44,8 +46,8 @@ export const STYLES: Record<string, GlobeStyle> = {
   antique: {
     id: 'antique',
     name: { ru: 'Старинный глобус', en: 'Antique globe' },
-    // Hand-coloured political globe: ochre, terracotta, olive, rose, sage and straw on a pale sea-green ocean.
-    palette: ['#d9a64a', '#c4714a', '#bfb062', '#cf8f7c', '#9fb07a', '#e0bf78'],
+    // Hand-coloured political globe, faded under yellowed varnish: ochre, old rose, moss, lilac, straw, sea-green.
+    palette: ['#cf9f55', '#c4806a', '#a3a56c', '#ad8fa6', '#d6b46e', '#8fa98c'],
     oceanDeep: '#93b3ab',
     oceanShallow: '#c9d8c6',
     coastShadow: '#3e5d63',
@@ -57,6 +59,7 @@ export const STYLES: Record<string, GlobeStyle> = {
     background: '#140d08',
     antique: true,
     borderTint: true,
+    hachures: true,
   },
   atlas: {
     id: 'atlas',
@@ -103,7 +106,8 @@ export const STYLES: Record<string, GlobeStyle> = {
 };
 
 // Previous antique look (flat watercolour fill), kept for ?compare=antique and ?style=antique-flat.
-STYLES["antique-flat"] = { ...STYLES.antique, id: "antique-flat", name: { ru: "Старинный (сплошная заливка)", en: "Antique (flat fill)" }, borderTint: false };
+STYLES["antique-flat"] = { ...STYLES.antique, id: "antique-flat", name: { ru: "Старинный (как было)", en: "Antique (before)" }, borderTint: false, hachures: false,
+  palette: ['#d9a64a', '#c4714a', '#bfb062', '#cf8f7c', '#9fb07a', '#e0bf78'] };
 
 export const DEFAULT_STYLE = 'antique';
 

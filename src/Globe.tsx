@@ -9,7 +9,7 @@ import { borderMaskTexture } from './geo/borderMask';
 import type { GlobeStyle } from './globeStyles';
 import Ocean from './Ocean';
 import Space from './Space';
-import { earthSlabMaterial, shared } from './crystal';
+import { earthSlabMaterial, shared, topoTexture } from './crystal';
 import { ANTIQUE_BACKDROP, antiqueSlabMaterial } from './antique';
 import Labels from './Labels';
 import Currents from './Currents';
@@ -157,7 +157,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
     for (const c of world.countries) {
       const disputed = isDisputedZone(c.id);
       if (style.realistic) m.set(c.id, earthSlabMaterial({ height: world.height, disputed, glow: 0.6 }));
-      else if (style.antique) m.set(c.id, antiqueSlabMaterial({ height: world.height, mask, disputed, borders }));
+      else if (style.antique) m.set(c.id, antiqueSlabMaterial({ height: world.height, mask, disputed, borders, topo: style.hachures ? topoTexture() : null }));
       else m.set(c.id, disputed ? hatchedMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true }));
     }
     return m;
