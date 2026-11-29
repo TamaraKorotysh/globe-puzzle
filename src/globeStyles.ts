@@ -20,6 +20,8 @@ export interface GlobeStyle {
   realistic?: boolean;
   /** Antique globe: aged paper, ink graticule, card pieces on a plaster base. */
   antique?: boolean;
+  /** Antique: colour as a dense band along borders with a pale middle (hand-coloured outline). */
+  borderTint?: boolean;
 }
 
 export const STYLES: Record<string, GlobeStyle> = {
@@ -54,6 +56,7 @@ export const STYLES: Record<string, GlobeStyle> = {
     relief: 0,
     background: '#140d08',
     antique: true,
+    borderTint: true,
   },
   atlas: {
     id: 'atlas',
@@ -98,6 +101,9 @@ export const STYLES: Record<string, GlobeStyle> = {
     background: '#120e0a',
   },
 };
+
+// Previous antique look (flat watercolour fill), kept for ?compare=antique and ?style=antique-flat.
+STYLES["antique-flat"] = { ...STYLES.antique, id: "antique-flat", name: { ru: "Старинный (сплошная заливка)", en: "Antique (flat fill)" }, borderTint: false };
 
 export const DEFAULT_STYLE = 'antique';
 
