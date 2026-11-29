@@ -9,7 +9,13 @@ const FACT_ICONS = [
   <svg key="q" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3c-6.5 1-11 5.5-13 12.5l1.5 1.5C16 15 20 10 20.5 3Z" fill="currentColor" opacity="0.85" /><path d="M20.5 3 8 16" stroke="#f6ecd2" strokeWidth="0.8" /><path d="M8.2 16.2 4 21" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>,
 ];
 
-export default function CountryCard({ id, onClose }: { id: string; onClose: () => void }) {
+/**
+ * `mates`: in a puzzle, the other countries that travel on the same piece (micro-states ride with a
+ * big neighbour, island chains share one piece). Each name opens its own card through `onOpen`.
+ */
+export default function CountryCard({ id, onClose, mates, onOpen }: {
+  id: string; onClose: () => void; mates?: string[]; onOpen?: (id: string) => void;
+}) {
   const { lang, t } = useI18n();
   const [facts, setFacts] = useState<Facts | null>(null);
   const c = countries[id];
@@ -74,6 +80,21 @@ export default function CountryCard({ id, onClose }: { id: string; onClose: () =
         <span className="label">{t('capital')}</span>
         <span className="card-capital-name">{c.capital ? c.capital[lang] : <em>{t('noCapital')}</em>}</span>
       </p>
+      {!!mates?.length && (
+        <p className="card-mates">
+          <span className="label">{t('samePiece')}</span>
+          <span className="card-mates-list">
+            {mates.map((m, i) => (
+              <span key={m}>
+                {i > 0 && ', '}
+                <button type="button" className="card-mate" onClick={() => onOpen?.(m)}>
+                  {countries[m]?.name[lang] ?? disputed[m]?.name?.[lang] ?? m}
+                </button>
+              </span>
+            ))}
+          </span>
+        </p>
+      )}
       <h3><span>{t('factsTitle')}</span></h3>
       {!facts ? (
         <p className="muted">{t('loadingFacts')}</p>
