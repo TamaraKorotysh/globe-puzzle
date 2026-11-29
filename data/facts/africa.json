@@ -63,12 +63,12 @@
   "en": [
    "Lake Victoria, Africa's largest lake, is partly in Uganda, and the White Nile begins its journey there.",
    "Bwindi Impenetrable Forest shelters roughly half of the world's mountain gorillas.",
-   "Uganda's Rwenzori Mountains, the 'Mountains of the Moon', carry glaciers right on the equator."
+   "Uganda's Rwenzori Mountains, the 'Mountains of the Moon', carry glaciers almost on the equator."
   ],
   "ru": [
    "Часть озера Виктория, крупнейшего озера Африки, лежит в Уганде, и именно там начинается Белый Нил.",
    "В непроходимом лесу Бвинди живёт около половины всех горных горилл мира.",
-   "В угандийских горах Рувензори, «Лунных горах», лежат ледники прямо на экваторе."
+   "В угандийских горах Рувензори, «Лунных горах», лежат ледники почти на экваторе."
   ]
  },
  "TUN": {
@@ -152,7 +152,7 @@
   "ru": [
    "В Южной Африке три столицы: Претория, Кейптаун и Блумфонтейн.",
    "Нельсон Мандела и Фредерик де Клерк разделили Нобелевскую премию мира 1993 года за прекращение апартеида.",
-   "Над Кейптауном возвышается Столовая гора, а окружающий регион Кейп необычайно богат видами растений."
+   "Над Кейптауном возвышается Столовая гора, а окружающая Капская флористическая область необычайно богата видами растений."
   ]
  },
  "SOM": {
@@ -217,12 +217,12 @@
  },
  "STP": {
   "en": [
-   "São Tomé and Príncipe is the second smallest country in Africa by area.",
+   "São Tomé and Príncipe is the second smallest country in Africa by area, after Seychelles.",
    "The islands lie almost on the equator and produce some of the world's finest cocoa.",
    "The country was uninhabited when Portuguese sailors found it in the 15th century."
   ],
   "ru": [
-   "Сан-Томе и Принсипи — вторая по площади самая маленькая страна Африки.",
+   "Сан-Томе и Принсипи — вторая с конца страна Африки по площади: меньше только Сейшелы.",
    "Острова лежат почти на экваторе и дают одно из лучших в мире какао.",
    "Когда в XV веке сюда пришли португальские моряки, острова были необитаемы."
   ]
@@ -283,7 +283,7 @@
   ],
   "ru": [
    "У Мозамбика одно из самых длинных побережий Африки вдоль Индийского океана.",
-   "На его флаге — единственный в мире современный автомат среди государственных символов.",
+   "Это единственный государственный флаг в мире, на котором изображён современный автомат.",
    "Официальный язык — португальский, наследие колониальной эпохи, закончившейся в 1975 году."
   ]
  },
@@ -338,24 +338,24 @@
  "MLI": {
   "en": [
    "Timbuktu was a famous centre of learning with thousands of manuscripts.",
-   "The Great Mosque of Djenné is the world's largest mud-brick building.",
+   "The Great Mosque of Djenné is considered the world's largest mud-brick building.",
    "Mansa Musa, emperor of Mali, is often cited as one of the richest people in history."
   ],
   "ru": [
    "Тимбукту был знаменитым центром учёности с тысячами рукописей.",
-   "Большая мечеть Дженне — крупнейшее в мире здание из глинобитного кирпича.",
+   "Большая мечеть Дженне считается крупнейшим в мире зданием из глинобитного кирпича.",
    "Император Мали Манса Муса считается одним из богатейших людей в истории."
   ]
  },
  "MDV": {
   "en": [
    "Maldives is the lowest-lying country on Earth, with a highest natural point only a few metres above sea level.",
-   "The country consists of roughly a thousand coral islands grouped into atolls.",
+   "The country consists of about 1,200 coral islands grouped into atolls.",
    "Some resorts have restaurants and rooms built under the sea."
   ],
   "ru": [
    "Мальдивы — самая низменная страна мира: высшая точка всего в нескольких метрах над уровнем моря.",
-   "Страна состоит примерно из тысячи коралловых островов, собранных в атоллы.",
+   "Страна состоит примерно из 1200 коралловых островов, собранных в атоллы.",
    "На некоторых курортах есть рестораны и номера под водой."
   ]
  },
@@ -363,12 +363,12 @@
   "en": [
    "Lake Malawi is home to more species of fish than any other lake on Earth, many found nowhere else.",
    "Malawi is nicknamed the 'warm heart of Africa'.",
-   "The lake covers a large share of the country's territory and is a UNESCO site."
+   "The lake covers about a fifth of the country, and the national park at its southern end is a UNESCO site."
   ],
   "ru": [
    "В озере Малави больше видов рыб, чем в любом другом озере мира, многие из них нигде больше не живут.",
    "Малави называют «тёплым сердцем Африки».",
-   "Озеро занимает значительную часть территории страны и охраняется ЮНЕСКО."
+   "Озеро занимает около пятой части территории страны, а национальный парк на его южном берегу внесён в список ЮНЕСКО."
   ]
  },
  "MDG": {
@@ -398,7 +398,7 @@
  "LBR": {
   "en": [
    "Liberia was founded in the 19th century by freed African Americans, and its capital Monrovia is named after US president James Monroe.",
-   "Together with Myanmar and the US, Liberia is one of the few countries not using the metric system officially.",
+   "Liberia is one of the few countries that have not officially adopted the metric system.",
    "Its flag closely resembles the US flag, with eleven stripes and one star."
   ],
   "ru": [
@@ -481,12 +481,12 @@
  },
  "GAB": {
   "en": [
-   "About 80 percent of Gabon is covered by rainforest.",
+   "More than 80 percent of Gabon is covered by rainforest.",
    "Loango National Park is known for its elephants, hippos and gorillas that wander out onto the beach.",
    "Gabon has made large parts of its land and sea protected national parks."
   ],
   "ru": [
-   "Около 80 процентов Габона покрыто тропическим лесом.",
+   "Более 80 процентов Габона покрыто тропическим лесом.",
    "В национальном парке Лоанго слоны, бегемоты и гориллы выходят на пляж.",
    "Габон объявил значительные части суши и моря национальными парками."
   ]
@@ -567,12 +567,12 @@
   "en": [
    "Côte d'Ivoire is the world's largest producer of cocoa beans.",
    "Yamoussoukro, the political capital, holds one of the largest churches in the world, a basilica modelled on St Peter's.",
-   "The country's official name is the same in all languages: Côte d'Ivoire."
+   "Since 1985 the government has asked that the name not be translated: Côte d'Ivoire, not Ivory Coast."
   ],
   "ru": [
    "Кот-д'Ивуар — крупнейший в мире производитель какао-бобов.",
    "В Ямусукро, политической столице, стоит одна из крупнейших церквей мира — базилика по мотивам собора Святого Петра.",
-   "Официальное название страны одинаково на всех языках — Côte d'Ivoire."
+   "С 1985 года власти просят не переводить название страны: Кот-д'Ивуар, а не «Берег Слоновой Кости»."
   ]
  },
  "COD": {
@@ -709,12 +709,12 @@
  },
  "HMD": {
   "en": [
-   "Heard Island has an active volcano, Big Ben, on a remote Australian sub-Antarctic island.",
+   "Heard Island, a remote Australian sub-Antarctic island, has an active volcano, Big Ben.",
    "Mawson Peak is Australia's highest mountain, higher than any peak on the mainland.",
    "No one lives here, and it is a UNESCO site for its wildlife and glaciers."
   ],
   "ru": [
-   "На острове Херд есть действующий вулкан Биг-Бен — это далёкий австралийский субантарктический остров.",
+   "Херд — далёкий австралийский субантарктический остров с действующим вулканом Биг-Бен.",
    "Пик Моусон — высочайшая вершина Австралии, она выше любой горы на материке.",
    "Остров необитаем и внесён в список ЮНЕСКО за природу и ледники."
   ]
@@ -747,12 +747,12 @@
   "en": [
    "Antarctica is the coldest, driest and windiest continent on Earth.",
    "Its ice sheet holds around 70 percent of the world's fresh water.",
-   "No country owns it: the Antarctic Treaty reserves it for peace and science."
+   "The Antarctic Treaty reserves it for peace and science, and territorial claims to it are frozen."
   ],
   "ru": [
    "Антарктида — самый холодный, сухой и ветреный континент Земли.",
    "В её ледяном щите около 70 процентов всей пресной воды планеты.",
-   "Она никому не принадлежит: Договор об Антарктике отдаёт её науке и миру."
+   "Договор об Антарктике отдаёт её науке и миру, а территориальные претензии на неё заморожены."
   ]
  }
 }

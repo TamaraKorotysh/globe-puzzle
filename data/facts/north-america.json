@@ -98,12 +98,12 @@
  "MSR": {
   "en": [
    "Montserrat is nicknamed the Emerald Isle of the Caribbean because of its green hills and Irish heritage.",
-   "The Soufrière Hills volcano erupted in 1995 and destroyed the capital Plymouth.",
+   "The Soufrière Hills volcano awoke in 1995, and by 1997 its eruptions had buried the capital Plymouth.",
    "The southern part of the island is still an exclusion zone because of volcanic activity."
   ],
   "ru": [
    "Монтсеррат называют Изумрудным островом Карибов за зелёные холмы и ирландское наследие.",
-   "Вулкан Суфриер-Хиллс проснулся в 1995 году и разрушил столицу Плимут.",
+   "Вулкан Суфриер-Хиллс проснулся в 1995 году, а к 1997 году его извержения погребли столицу Плимут.",
    "Южная часть острова до сих пор остаётся закрытой зоной из-за вулканической активности."
   ]
  },
@@ -135,7 +135,7 @@
   "en": [
    "Saint Lucia is often called the only country named after a woman, Saint Lucy of Syracuse.",
    "The Pitons, two volcanic spires on the coast, are a UNESCO World Heritage Site.",
-   "Saint Lucia has produced two Nobel laureates, Arthur Lewis and Derek Walcott, relative to its small size."
+   "Saint Lucia has produced two Nobel laureates, Arthur Lewis and Derek Walcott, which is remarkable for such a small country."
   ],
   "ru": [
    "Сент-Люсию часто называют единственной страной, названной в честь женщины, — святой Люсии Сиракузской.",
@@ -169,12 +169,12 @@
  },
  "NIC": {
   "en": [
-   "Lake Nicaragua is the largest lake in Central America and has freshwater bull sharks.",
+   "Lake Nicaragua is the largest lake in Central America, and bull sharks swim up into it from the Caribbean along the San Juan River.",
    "Nicaragua is known as the land of lakes and volcanoes.",
    "Volcano boarding is a popular activity at Cerro Negro, where people slide down its slopes on boards."
   ],
   "ru": [
-   "Озеро Никарагуа — крупнейшее озеро Центральной Америки, в нём живут пресноводные тупорылые акулы.",
+   "Озеро Никарагуа — крупнейшее озеро Центральной Америки, в него по реке Сан-Хуан заплывают из Карибского моря тупорылые акулы.",
    "Никарагуа называют страной озёр и вулканов.",
    "На вулкане Серро-Негро популярен вулканборд — спуск по склону на специальной доске."
   ]
@@ -193,12 +193,12 @@
  },
  "CUW": {
   "en": [
-   "Curaçao's capital Willemstad has colourful Dutch-style buildings and is a UNESCO World Heritage Site.",
+   "The historic centre of Curaçao's capital Willemstad, with its colourful Dutch-style buildings, is a UNESCO World Heritage Site.",
    "The island's Queen Emma pontoon bridge swings open to let ships pass.",
    "The blue Curaçao liqueur is named after the island, made with the peel of the local laraha orange."
   ],
   "ru": [
-   "Столица Кюрасао Виллемстад с разноцветными домами в голландском стиле входит в список Всемирного наследия ЮНЕСКО.",
+   "Исторический центр столицы Кюрасао Виллемстада с разноцветными домами в голландском стиле входит в список Всемирного наследия ЮНЕСКО.",
    "Плавучий мост королевы Эммы раскрывается, пропуская корабли.",
    "Ликёр «Блю кюрасао» назван в честь острова и делается из кожуры местного апельсина лараха."
   ]
@@ -265,12 +265,12 @@
  },
  "GRD": {
   "en": [
-   "Grenada is nicknamed the Spice Isle because it is one of the world's largest producers of nutmeg.",
+   "Grenada is nicknamed the Spice Isle because it grows nutmeg, cinnamon, cloves and cocoa.",
    "It has an underwater sculpture park in Molinere Bay that attracts divers.",
    "Grenada's flag features a nutmeg on the green triangle."
   ],
   "ru": [
-   "Гренаду называют островом пряностей: она — один из крупнейших в мире производителей мускатного ореха.",
+   "Гренаду называют островом пряностей: здесь выращивают мускатный орех, корицу, гвоздику и какао.",
    "В бухте Молиньер у острова есть подводный парк скульптур, который привлекает дайверов.",
    "На флаге Гренады есть изображение мускатного ореха."
   ]
@@ -278,12 +278,12 @@
  "SPM": {
   "en": [
    "Saint Pierre and Miquelon is a French territory just off the coast of Newfoundland, Canada.",
-   "It is the only remaining part of the former French colonial empire in North America.",
+   "It is the last remaining piece of New France, the former French colony in North America.",
    "The islands are often shrouded in fog, and many shipwrecks lie around their coasts."
   ],
   "ru": [
    "Сен-Пьер и Микелон — французская территория у берегов острова Ньюфаундленд в Канаде.",
-   "Это единственная сохранившаяся часть бывшей французской колониальной империи в Северной Америке.",
+   "Это последний сохранившийся кусочек Новой Франции — бывшей французской колонии в Северной Америке.",
    "Острова часто окутаны туманом, а у их берегов лежит много затонувших кораблей."
   ]
  },
@@ -398,12 +398,12 @@
  "BLZ": {
   "en": [
    "Belize has the Great Blue Hole, a giant marine sinkhole over 300 metres wide that is popular with divers.",
-   "The Belize Barrier Reef is the largest reef system in the Northern Hemisphere.",
+   "The Belize Barrier Reef is the largest barrier reef in the Northern Hemisphere.",
    "Belize is the only country in Central America where English is the official language."
   ],
   "ru": [
    "У Белиза есть Большая голубая дыра — гигантская подводная воронка шириной более 300 метров, любимое место дайверов.",
-   "Белизский барьерный риф — крупнейшая система рифов в Северном полушарии.",
+   "Белизский барьерный риф — крупнейший барьерный риф Северного полушария.",
    "Белиз — единственная страна Центральной Америки, где английский язык является официальным."
   ]
  },
@@ -423,12 +423,12 @@
   "en": [
    "The Bahamas consist of about 700 islands and thousands of cays in the Atlantic Ocean.",
    "It has Pig Beach, where swimming pigs greet visitors.",
-   "Andros Island in the Bahamas has the third-largest barrier reef in the world, in extremely clear turquoise water."
+   "The barrier reef off Andros Island is often called the third-largest in the world and lies in extremely clear turquoise water."
   ],
   "ru": [
    "Багамы состоят примерно из 700 островов и тысяч мелких рифовых островков в Атлантическом океане.",
    "На одном из пляжей, Пиг-Бич, посетителей встречают плавающие свиньи.",
-   "Возле острова Андрос на Багамах находится третий по величине барьерный риф мира в необыкновенно прозрачной бирюзовой воде."
+   "Барьерный риф у острова Андрос часто называют третьим по величине в мире, он лежит в необыкновенно прозрачной бирюзовой воде."
   ]
  },
  "ATG": {

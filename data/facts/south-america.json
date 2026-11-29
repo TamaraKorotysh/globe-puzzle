@@ -63,23 +63,23 @@
   "en": [
    "Paraguay is one of the only two landlocked countries in South America, along with Bolivia.",
    "Guaraní is an official language along with Spanish, and most Paraguayans speak it.",
-   "The Itaipú Dam on the border with Brazil is one of the biggest hydroelectric plants in the world and supplies most of Paraguay's power."
+   "The Itaipú Dam on the border with Brazil is one of the biggest hydroelectric plants in the world and supplies most of Paraguay's electricity."
   ],
   "ru": [
    "Парагвай — одна из двух стран Южной Америки без выхода к морю, вместе с Боливией.",
    "Гуарани — официальный язык наряду с испанским, и на нём говорит большинство парагвайцев.",
-   "Плотина Итайпу на границе с Бразилией — одна из крупнейших ГЭС мира, обеспечивающая Парагвай почти всей электроэнергией."
+   "Плотина Итайпу на границе с Бразилией — одна из крупнейших ГЭС мира, она даёт Парагваю большую часть электроэнергии."
   ]
  },
  "GUY": {
   "en": [
    "Guyana is the only country in South America where English is the official language.",
-   "Kaieteur Falls is one of the most powerful single-drop waterfalls in the world, about five times taller than Niagara.",
+   "Kaieteur Falls is one of the most powerful single-drop waterfalls in the world, more than four times taller than Niagara.",
    "Over 80 percent of Guyana is covered by forest."
   ],
   "ru": [
    "Гайана — единственная страна Южной Америки, где официальный язык — английский.",
-   "Водопад Кайетур — один из самых мощных водопадов мира с единым падением, он примерно в пять раз выше Ниагарского.",
+   "Водопад Кайетур — один из самых мощных водопадов мира с единым падением, он более чем в четыре раза выше Ниагарского.",
    "Более 80 процентов Гайаны покрыто лесом."
   ]
  },
@@ -115,13 +115,13 @@
   ],
   "ru": [
    "Чили тянется примерно на 4300 километров, но в среднем её ширина всего около 175 километров.",
-   "Пустыня Атакама на севере Чили — одно из самых сухих мест Земли и лучшая площадка для астрономов.",
+   "Пустыня Атакама на севере Чили — одно из самых сухих мест Земли и одна из лучших площадок для астрономов.",
    "Остров Пасхи с гигантскими статуями моаи принадлежит Чили."
   ]
  },
  "BRA": {
   "en": [
-   "Brazil is the largest country in South America and holds a large share of the Amazon rainforest.",
+   "Brazil is the largest country in South America and holds most of the Amazon rainforest.",
    "It is the only country in the Americas where Portuguese is the main language.",
    "Brazil has won the FIFA World Cup five times, more than any other nation."
   ],
@@ -145,12 +145,12 @@
  },
  "ARG": {
   "en": [
-   "Argentina is the home of tango, which began in Buenos Aires in the late 1800s.",
+   "Argentina is the home of tango, which began in the late 1800s in Buenos Aires and nearby Montevideo.",
    "Aconcagua, at about 6,960 metres, is the highest mountain outside of Asia.",
    "Ushuaia in Argentina is often called the southernmost city in the world."
   ],
   "ru": [
-   "Аргентина — родина танго, возникшего в Буэнос-Айресе в конце XIX века.",
+   "Аргентина — родина танго, возникшего в конце XIX века в Буэнос-Айресе и соседнем Монтевидео.",
    "Аконкагуа высотой около 6960 метров — самая высокая гора за пределами Азии.",
    "Ушуайю в Аргентине часто называют самым южным городом мира."
   ]

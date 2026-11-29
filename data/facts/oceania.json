@@ -39,23 +39,23 @@
   "en": [
    "The Northern Mariana Islands are a US commonwealth near the Mariana Trench, the deepest part of the ocean.",
    "Many islands are volcanic, and Pagan has erupted in recent decades.",
-   "Saipan is the biggest island and sits near the deepest point on Earth."
+   "Saipan, the largest island and the capital, was the scene of a major World War II battle in 1944."
   ],
   "ru": [
    "Северные Марианские острова — содружество США у Марианской впадины, самой глубокой части океана.",
    "Многие острова вулканические, а вулкан на острове Паган извергался в последние десятилетия.",
-   "Сайпан — крупнейший остров, он лежит недалеко от самого глубокого места на планете."
+   "Сайпан — крупнейший остров и столица; в 1944 году здесь шло крупное сражение Второй мировой войны."
   ]
  },
  "GUM": {
   "en": [
    "Guam is the largest and southernmost of the Mariana Islands and is a US territory.",
-   "The Chamorro people have lived on Guam for about 4,000 years.",
-   "Introduced brown tree snakes nearly wiped out Guam's native forest birds."
+   "The Chamorro people have lived on Guam for about 3,500 years.",
+   "Accidentally introduced brown tree snakes nearly wiped out Guam's native forest birds."
   ],
   "ru": [
    "Гуам — крупнейший и самый южный из Марианских островов, территория США.",
-   "Народ чаморро живёт на Гуаме около 4000 лет.",
+   "Народ чаморро живёт на Гуаме около 3500 лет.",
    "Случайно завезённые бурые бойги почти уничтожили местных лесных птиц Гуама."
   ]
  },
@@ -73,14 +73,14 @@
  },
  "PCN": {
   "en": [
-   "The Pitcairn Islands are the last British overseas territory in the Pacific, with only around fifty residents.",
+   "The Pitcairn Islands are the only British overseas territory in the Pacific, with fewer than fifty residents.",
    "The inhabitants descend from the Bounty mutineers and Tahitian companions who settled in 1790.",
-   "The waters around Pitcairn are a vast marine reserve and one of the cleanest in the ocean."
+   "The waters around Pitcairn form one of the largest marine reserves in the world."
   ],
   "ru": [
-   "Острова Питкэрн — последняя британская заморская территория в Тихом океане, там живут всего около пятидесяти человек.",
+   "Острова Питкэрн — единственная британская заморская территория в Тихом океане, там живут меньше пятидесяти человек.",
    "Жители — потомки мятежников с «Баунти» и таитян, поселившихся здесь в 1790 году.",
-   "Воды вокруг Питкэрна образуют огромный морской заповедник и принадлежат к самым чистым в океане."
+   "Воды вокруг Питкэрна образуют один из крупнейших морских заповедников мира."
   ]
  },
  "TON": {
@@ -133,12 +133,12 @@
  },
  "PLW": {
   "en": [
-   "Palau's Jellyfish Lake lets visitors swim with millions of nearly stingless golden jellyfish.",
+   "In Palau's Jellyfish Lake you can swim among nearly stingless golden jellyfish, whose numbers swing from millions to almost none with the weather.",
    "In 2009 Palau created the world's first shark sanctuary.",
    "The Rock Islands Southern Lagoon is a UNESCO site of limestone islets shaped like mushrooms."
   ],
   "ru": [
-   "В озере Медуз на Палау можно плавать среди миллионов золотых медуз, почти не жалящих.",
+   "В озере Медуз на Палау можно плавать среди почти не жалящих золотых медуз; в зависимости от погоды их то миллионы, то почти нет.",
    "В 2009 году Палау создало первый в мире заповедник акул.",
    "Южная лагуна Скальных островов — объект ЮНЕСКО: известняковые островки в форме грибов."
   ]
@@ -176,7 +176,7 @@
   "ru": [
    "Острова Кука названы в честь капитана Джеймса Кука, хотя полинезийцы заселили их на века раньше.",
    "Лагуна Айтутаки — одна из самых фотографируемых лагун Тихого океана, окружённая кораллами и островками.",
-   "Горы Раротонги круто поднимаются внутри острова, а дорога вокруг него занимает около 32 километров."
+   "Горы Раротонги круто поднимаются внутри острова, а дорога вокруг него длиной около 32 километров."
   ]
  },
  "NRU": {
@@ -193,12 +193,12 @@
  },
  "KIR": {
   "en": [
-   "Kiribati spans the equator and the International Date Line, and it is the only country in all four hemispheres.",
+   "Kiribati spans the equator and the 180th meridian, and it is the only country in all four hemispheres.",
    "Kiritimati, or Christmas Island, is one of the largest coral atolls in the world by land area.",
    "Most of Kiribati's atolls are only a few metres above sea level."
   ],
   "ru": [
-   "Кирибати лежит на экваторе и линии перемены дат и является единственной страной во всех четырёх полушариях.",
+   "Кирибати лежит по обе стороны экватора и 180-го меридиана и является единственной страной во всех четырёх полушариях.",
    "Киритимати, остров Рождества, — один из крупнейших коралловых атоллов мира по площади суши.",
    "Большинство атоллов Кирибати возвышаются над морем всего на несколько метров."
   ]
@@ -254,13 +254,13 @@
  "AUS": {
   "en": [
    "Australia is the only country that is also a whole continent.",
-   "Most of its mammals are marsupials, such as kangaroos and koalas, and the platypus is an egg-laying mammal.",
-   "The Great Barrier Reef is the largest coral reef system on Earth and visible from space."
+   "Kangaroos, koalas and wombats are marsupials, and the platypus is an egg-laying mammal.",
+   "The Great Barrier Reef is the largest coral reef system on Earth, and astronauts photograph it from orbit."
   ],
   "ru": [
    "Австралия — единственная страна, занимающая целый материк.",
-   "Большинство её млекопитающих — сумчатые, например кенгуру и коалы, а утконос — яйцекладущее млекопитающее.",
-   "Большой Барьерный риф — крупнейшая система коралловых рифов на Земле, видимая из космоса."
+   "Кенгуру, коалы и вомбаты — сумчатые, а утконос — яйцекладущее млекопитающее.",
+   "Большой Барьерный риф — крупнейшая система коралловых рифов на Земле, космонавты фотографируют её с орбиты."
   ]
  },
  "NFK": {
