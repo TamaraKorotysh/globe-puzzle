@@ -95,6 +95,8 @@ interface Item {
   kind: 'country' | 'sea' | 'current';
   /** Countries: places to try in order, level reading first, so a name only turns when it cannot lie flat. */
   spots?: Spot[];
+  /** Long, thin country: a larger step along its axis beats staying level. */
+  slant?: boolean;
   rank: number;
   warm: boolean;
 }
@@ -270,7 +272,7 @@ export default function Labels({ world, lang, hidden, only, seaLabels, antique }
       list.push({
         id: c.id, name, area: c.areaKm2,
         lon: spot.lon, lat: spot.lat, theta: spot.theta, along: spot.along, across: spot.across,
-        contains: spot.contains, kind: 'country', spots: spot.spots, rank: 0, warm: false,
+        contains: spot.contains, kind: 'country', spots: spot.spots, slant: 'slant' in spot ? spot.slant : false, rank: 0, warm: false,
       });
     }
     if (seaLabels) {
@@ -433,12 +435,14 @@ function layout(
   for (const it of items) {
     if (hidden?.has(it.id) || (only && !only.has(it.id))) continue;
     const canSpill = !only && it.kind === 'country' && spillArea(it.area) >= threshold;
-    if (it.area < threshold && !canSpill) continue;
+    // A country is named as soon as its name fits inside it; only seas and currents keep the ladder.
+    const need = it.kind === 'country' ? 0 : threshold;
+    if (it.area < need && !canSpill) continue;
     const look = lookOf(it, antique);
     let text = it.name[lang];
     if (look.upper) text = text.toLocaleUpperCase(lang === 'ru' ? 'ru' : 'en');
     const sizes = look.steps.map((s) => s * perCss);
-    const fitted = (it.area >= threshold ? fit(ctx, text, it, look, sizes) : null)
+    const fitted = (it.area >= need ? fit(ctx, text, it, look, sizes) : null)
       ?? (canSpill ? spill(ctx, text, it, look, sizes) : null);
     if (!fitted) continue;
     const { px, total, track, lon, lat, theta } = fitted;
@@ -559,11 +563,18 @@ type Look = ReturnType<typeof lookOf>;
  */
 function fit(ctx: CanvasRenderingContext2D, text: string, it: Item, look: Look, sizes: number[]) {
   const { contains, kind } = it;
-  for (const { lon, lat, theta, along, across } of it.spots ?? [it]) {
-    const maxLon = Math.abs(lat) > 62 ? 280 : 120;
-    const cos = Math.max(0.08, Math.abs(Math.cos(lat * DEG)));
-    for (let i = 0; i < sizes.length; i++) {
-      const px = sizes[i];
+  // Size first, then spot: a name that fits a step larger along the country's long axis
+  // goes there; at equal size the level spot (listed first) wins.
+  const spots = it.spots ?? [it];
+  const order: [number, number][] = [];
+  if (it.slant) { for (let i = 0; i < sizes.length; i++) for (let k = 0; k < spots.length; k++) order.push([i, k]); }
+  else { for (let k = 0; k < spots.length; k++) for (let i = 0; i < sizes.length; i++) order.push([i, k]); }
+  for (const [i, k] of order) {
+    const px = sizes[i];
+    {
+      const { lon, lat, theta, along, across } = spots[k];
+      const maxLon = Math.abs(lat) > 62 ? 280 : 120;
+      const cos = Math.max(0.08, Math.abs(Math.cos(lat * DEG)));
       // Wide letter-spacing (ocean names) only at the full step; smaller steps close it up.
       const track = i === 0 ? look.tracking : Math.min(look.tracking, 0.06);
       let total = 0;
@@ -757,15 +768,37 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
   // Deepest interior point, not the biggest rectangle: a coastal strip can hold a taller word
   // and used to pin names like India against the shore.
   let center: { lon: number; lat: number; depth: number } | null = null;
+  const pts: [number, number][] = [];
+  const midCos = Math.cos(((minY + maxY) / 2) * DEG);
   for (let iy = 0; iy < 11; iy++) for (let ix = 0; ix < 11; ix++) {
     const lon = minX + (ix + 0.5) / 11 * (maxX - minX);
     const lat = minY + (iy + 0.5) / 11 * (maxY - minY);
     const room = place(inside, lon, lat, 45, 30);
     if (!room) continue;
+    pts.push([lon * midCos, lat]);
     const depth = Math.min(room.along, room.across);
     if (!center || depth > center.depth) center = { lon, lat, depth };
   }
   const contains = (x: number, y: number) => inPoly(x, y, best!);
+  // Principal axis of the interior samples: how long and thin the country is, and which way.
+  let axisDeg = 0, elong = 1;
+  if (pts.length >= 6) {
+    let mx = 0, my = 0;
+    for (const [x, y] of pts) { mx += x; my += y; }
+    mx /= pts.length; my /= pts.length;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const [x, y] of pts) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+    const tr = sxx + syy, det = sxx * syy - sxy * sxy;
+    const disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+    const l1 = tr / 2 + disc, l2 = Math.max(1e-9, tr / 2 - disc);
+    elong = Math.sqrt(l1 / l2);
+    axisDeg = (Math.atan2(2 * sxy, sxx - syy) / 2) / DEG;
+  }
+  // Slant only clearly elongated countries whose axis is neither level nor upright.
+  // Rough area from the share of interior samples (1° ≈ 111 km): the giants (Canada, Russia) always fit level.
+  const km2 = (pts.length / 121) * (maxX - minX) * midCos * (maxY - minY) * 12300;
+  const slant = elong >= 1.9 && km2 < 5e6 && Math.abs(axisDeg) > 12 && Math.abs(axisDeg) < 78;
+  const slants = slant ? [axisDeg - 8, axisDeg, axisDeg + 8].map((d) => Math.max(-72, Math.min(72, d))) : [];
   // Too small or thin for the name: keep a spot anyway, the name will spill over it.
   const middle = { lon: (minX + maxX) / 2, lat: (minY + maxY) / 2, theta: 0, along: 0, across: 0, spots: [] as Spot[], contains };
   if (!center) return middle;
@@ -779,6 +812,15 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
       { theta: room.theta === 0 ? Math.PI / 2 : 0, along: room.across, across: room.along },
     ];
     const dist = Math.hypot((lon - center!.lon) * Math.cos(center!.lat * DEG), lat - center!.lat);
+    // Close to the middle, slanted baselines too: Mexico, Chile, Italy, Japan read along their length.
+    if (dist < 0.7) {
+      for (const deg of slants) {
+        const t = deg * DEG;
+        const c = Math.cos(t), sn = Math.sin(t);
+        const cl = clearance(inside, lon, lat, c, sn, -sn, c, 45, 30);
+        options.push({ theta: t, along: cl.along, across: cl.across });
+      }
+    }
     for (const o of options) {
       const fit = fittedHalf(inside, lon, lat, o.theta, o.along, o.across, aspect);
       const score = fit / (1 + dist * 1.4);
@@ -790,7 +832,7 @@ function countrySpot(polys: Poly[], name: { ru: string; en: string }) {
   for (let dy = -1.2; dy <= 1.2; dy += 0.4) for (let dx = -1.2; dx <= 1.2; dx += 0.4) consider(center.lon + dx, center.lat + dy);
   if (!hold.spot || hold.spot.fit <= 0) return { ...middle, lon: center.lon, lat: center.lat };
   const spots = hold.level && hold.level !== hold.spot ? [hold.level, hold.spot] : [hold.spot];
-  return { ...hold.spot, spots, contains: (x: number, y: number) => inPoly(x, y, best) };
+  return { ...hold.spot, spots, slant, contains: (x: number, y: number) => inPoly(x, y, best) };
 }
 
 /** Polar cap: the name runs along a parallel, at the spot where it fits largest. */
