@@ -62,38 +62,38 @@ export function faceCamera(home: THREE.Vector3, yaw: number, toCamera: THREE.Vec
 }
 
 /**
- * Visual size tracks the slab radius, on the pile, in the open batch and while dragging.
- * A low floor only lifts the tiniest specks so they stay pickable. The ceiling sits above
- * the largest slab, so Russia, the USA and China are never shrunk to a common cell.
+ * On the desk and in the hand a piece keeps its own size, as on the globe. Only the tiniest
+ * specks are blown up a little so they stay visible and pickable.
  */
 export function tableScale(radius: number, shown: boolean) {
-  const gain = shown ? 0.3 : 0.2;
-  const floor = shown ? 0.012 : 0.008;
-  const ceiling = shown ? 0.95 : 0.6;
+  const floor = shown ? 0.035 : 0.025;
   const r = Math.max(radius, 1e-4);
-  return THREE.MathUtils.clamp(r * gain, floor, ceiling) / r;
+  return Math.max(1, floor / r);
 }
 
-/** Where a closed batch sits on the desk, in front of the globe. Room coordinates, y is filled by the caller. */
-function batchOrigin(batchIndex: number, totalBatches: number, wide: boolean, out: THREE.Vector3) {
-  const cols = wide ? 8 : 4;
-  const row = Math.floor(batchIndex / cols);
-  const col = batchIndex % cols;
-  const count = Math.min(cols, totalBatches - row * cols);
-  const dx = wide ? 0.56 : 0.52;
-  const x = (col - (count - 1) / 2) * dx;
-  // Phone rows stay in the band in front of the globe; a deeper row falls off the screen.
-  const z = (wide ? 0.92 : 0.66) + row * (wide ? 0.44 : 0.22);
-  return out.set(x, 0, z);
+/** Repeatable pseudo-random number in [0, 1) for a piece. */
+function hash(n: number) {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
 }
 
-/** Pieces of a closed batch, piled on their spot. */
-function stackPlace(batchIndex: number, slot: number, totalBatches: number, wide: boolean, lift: number, out: THREE.Vector3) {
-  batchOrigin(batchIndex, totalBatches, wide, out);
-  const ang = slot * 0.95;
-  out.x += Math.cos(ang) * 0.04;
-  out.z += Math.sin(ang) * 0.04;
-  out.y = TABLE_TOP + lift + (slot % 6) * 0.012;
+/** The heaps go all the way round the stand except straight behind it, where the globe hides them. */
+const HEAP_ARC = THREE.MathUtils.degToRad(320);
+
+/**
+ * Pieces of a closed batch, heaped at full size on the desk round the globe. Each batch owns a
+ * slice of the ring, so a click on any piece lifts the pieces lying near it. Neighbouring slices
+ * overlap a little, and pieces are stacked by slot so they don't flicker into each other.
+ */
+function stackPlace(batchIndex: number, slot: number, totalBatches: number, _wide: boolean, lift: number, out: THREE.Vector3) {
+  const seed = batchIndex * 131 + slot * 7.31;
+  const span = HEAP_ARC / totalBatches;
+  const a = -HEAP_ARC / 2 + (batchIndex + 0.5) * span + (hash(seed) - 0.5) * span * 1.1;
+  // Tighter in front, where the near edge of the screen would cut a wide ring off.
+  const reach = 1.35 - 0.55 * Math.max(0, Math.cos(a));
+  const r = 0.98 + Math.pow(hash(seed + 1.7), 1.15) * reach;
+  out.set(Math.sin(a) * r, 0, Math.cos(a) * r);
+  out.y = TABLE_TOP + lift + (slot + (batchIndex % 3) * 0.33) * 0.007;
   return out;
 }
 
