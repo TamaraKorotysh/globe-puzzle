@@ -69,7 +69,7 @@ const SHORT: Record<string, { ru: string; en: string }> = {
   SHN: { ru: 'Остров Святой Елены', en: 'Saint Helena' },
   IOT: { ru: 'Чагос (Брит.)', en: 'Chagos (UK)' },
   ATF: { ru: 'Франц. Южные земли', en: 'French Southern Lands' },
-  IOA: { ru: 'Острова Кокосовые и Рождества', en: 'Cocos and Christmas Is.' },
+  IOA: { ru: 'Кокосовые о-ва и о. Рождества', en: 'Cocos and Christmas Is.' },
   HMD: { ru: 'Острова Херд и Макдональд', en: 'Heard and McDonald Is.' },
   VIR: { ru: 'Виргинские о-ва (США)', en: 'U.S. Virgin Is.' },
   VGB: { ru: 'Виргинские о-ва (Брит.)', en: 'British Virgin Is.' },

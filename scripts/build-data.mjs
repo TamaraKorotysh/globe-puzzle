@@ -100,7 +100,7 @@ const RU_NAME_FIX = {
   CYM: 'Острова Кайман', IMN: 'Остров Мэн', NFK: 'Остров Норфолк',
   FSM: 'Микронезия', CHN: 'Китай', KOR: 'Южная Корея', HTI: 'Гаити', KOS: 'Косово',
   CYN: 'Северный Кипр', COD: 'ДР Конго', TCA: 'Острова Тёркс и Кайкос',
-  SHN: 'Острова Святой Елены, Вознесения и Тристан-да-Кунья',
+  SHN: 'Острова Святой Елены, Вознесения и Тристан-да-Кунья', BMU: 'Бермудские острова',
 };
 const EN_NAME_FIX = {
   CIV: 'Côte d’Ivoire', CHN: 'China', CZE: 'Czechia', FSM: 'Micronesia', CYN: 'Northern Cyprus',
@@ -110,6 +110,7 @@ const EN_NAME_FIX = {
 // Capitals Natural Earth still has wrong, or omits. Coordinates are the city itself.
 const CAPITAL_FIX = {
   KAZ: { en: 'Astana', ru: 'Астана' },
+  ATG: { en: "St. John's", ru: 'Сент-Джонс' },
   TZA: { en: 'Dodoma', ru: 'Додома', lon: 35.739, lat: -6.173 },
   BDI: { en: 'Gitega', ru: 'Гитега', lon: 29.924, lat: -3.427 },
   BEN: { en: 'Porto-Novo', ru: 'Порто-Ново', lon: 2.629, lat: 6.497 },
@@ -124,8 +125,8 @@ const CAPITAL_FIX = {
   PCN: { en: 'Adamstown', ru: 'Адамстаун', lon: -130.101, lat: -25.066 },
   AIA: { en: 'The Valley', ru: 'Валли', lon: -63.055, lat: 18.217 },
   VGB: { en: 'Road Town', ru: 'Род-Таун', lon: -64.41, lat: 18.48 },
-  MSR: { en: 'Brades', ru: 'Брейдес', lon: -62.22, lat: 16.74 },
-  JEY: { en: 'Saint Helier', ru: 'Сент-Хелиер', lon: -2.1, lat: 49.22 },
+  MSR: { en: 'Brades', ru: 'Брейдс', lon: -62.22, lat: 16.74 },
+  JEY: { en: 'St. Helier', ru: 'Сент-Хелиер', lon: -2.1, lat: 49.22 },
   GGY: { en: 'St. Peter Port', ru: 'Сент-Питер-Порт', lon: -2.535, lat: 49.455 },
   NIU: { en: 'Alofi', ru: 'Алофи', lon: -169.918, lat: -19.054 },
   COK: { en: 'Avarua', ru: 'Аваруа', lon: -159.771, lat: -21.207 },
