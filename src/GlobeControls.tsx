@@ -44,10 +44,20 @@ const _v = new THREE.Vector3();
  * theta, and the camera rides along — so the room looks still and the globe turns.
  * room → globe coordinates: M(theta) = Ry(theta) · Rz(TILT).
  */
-/** `focus` is a room-space point the camera orbits (the origin, unless a puzzle zooms toward the table). */
-export const view = { theta: 0, phi: 0.15, dist: 2.9, frame: new THREE.Quaternion(), shift: 0, focus: new THREE.Vector3() };
+/**
+ * `focus` is a room-space point the camera orbits (the origin, unless a puzzle zooms toward the table).
+ * `minY` is the lowest room-space height the camera may drop to (the whole-world puzzle keeps it above the desk).
+ */
+export const view = { theta: 0, phi: 0.15, dist: 2.9, frame: new THREE.Quaternion(), shift: 0, focus: new THREE.Vector3(), minY: -Infinity };
 // Dev only: automated checks read and set the view here.
 if (import.meta.env.DEV) (window as unknown as { __view: typeof view }).__view = view;
+
+/** Lowest elevation allowed now: the pole, or higher if the camera would sink below `view.minY`. */
+function phiLow() {
+  if (!Number.isFinite(view.minY)) return PHI_MIN;
+  const s = (view.minY - view.focus.y) / (AXIS.y * Math.max(view.dist, 1e-3));
+  return Math.max(PHI_MIN, Math.asin(THREE.MathUtils.clamp(s, -1, 1)));
+}
 
 function frameOf(theta: number, out: THREE.Quaternion) {
   return out.setFromAxisAngle(_Y, theta).multiply(qTilt);
@@ -91,7 +101,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
     const st = { enabled: true, vTheta: 0, vPhi: 0, dragging: false };
     const apply = () => {
       frameOf(view.theta, view.frame);
-      view.phi = THREE.MathUtils.clamp(view.phi, PHI_MIN, PHI_MAX);
+      view.phi = THREE.MathUtils.clamp(view.phi, phiLow(), PHI_MAX);
       orbitPoint(view.phi, view.dist, _orbit).add(view.focus).applyQuaternion(view.frame);
       cam.position.copy(_orbit);
       cam.up.copy(_Y).applyQuaternion(view.frame);
@@ -158,7 +168,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
       api.st.vTheta = -dx * k;
       api.st.vPhi = dy * k;
       view.theta += api.st.vTheta;
-      view.phi = THREE.MathUtils.clamp(view.phi + api.st.vPhi, PHI_MIN, PHI_MAX);
+      view.phi = THREE.MathUtils.clamp(view.phi + api.st.vPhi, phiLow(), PHI_MAX);
     };
     const up = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId)) return;
@@ -193,7 +203,7 @@ export default function GlobeControls({ enabled = true, autoRotate, stand, onSta
       const decay = Math.pow(1e-11, dt);
       st.vTheta *= decay; st.vPhi *= decay;
       view.theta += st.vTheta;
-      view.phi = THREE.MathUtils.clamp(view.phi + st.vPhi, PHI_MIN, PHI_MAX);
+      view.phi = THREE.MathUtils.clamp(view.phi + st.vPhi, phiLow(), PHI_MAX);
       if (autoRotate) view.theta -= dt * 0.06;
     }
     // Desk-globe framing: the globe sits a little below the middle, leaving the top for the title bar.
