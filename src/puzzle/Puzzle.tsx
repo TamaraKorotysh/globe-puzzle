@@ -10,6 +10,7 @@ import { hatchedMaterial, useCountryColors } from '../Globe';
 import { crystalBaseMaterial, earthSlabMaterial } from '../crystal';
 import { antiqueSlabMaterial, plasterMaterial } from '../antique';
 import { landMaskTexture } from '../geo/landMask';
+import { borderMaskTexture } from '../geo/borderMask';
 import { countries, disputed, isDisputedZone } from '../data';
 import type { Lang } from '../i18n';
 import { buildRegionPieces, buildWorldPieces, type Piece } from './pieces';
@@ -156,7 +157,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
         if (!disputed) mat.color.set(colors.get(colorId)!);
         m.set(p.id, mat);
       } else if (style.antique) {
-        const mat = antiqueSlabMaterial({ height: world.height, disputed, mask: landMaskTexture(world.countries.flatMap((c) => c.polys)) });
+        const mat = antiqueSlabMaterial({ height: world.height, disputed, mask: landMaskTexture(world.countries.flatMap((c) => c.polys)),
+          borders: style.borderTint ? borderMaskTexture(world.countries.flatMap((c) => c.polys)) : null });
         mat.color.set(colors.get(colorId)!);
         m.set(p.id, mat);
       } else if (disputed) m.set(p.id, hatchedMaterial());

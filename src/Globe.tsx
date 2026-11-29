@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import * as THREE from 'three';
 import { colorIndices, type WorldGeometry } from './geo/buildCountries';
 import { landMaskTexture } from './geo/landMask';
+import { borderMaskTexture } from './geo/borderMask';
 import type { GlobeStyle } from './globeStyles';
 import Ocean from './Ocean';
 import Space from './Space';
@@ -144,6 +145,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
   const [autoRotate, setAutoRotate] = useState(!still);
   const colors = useCountryColors(world, style);
   const mask = useMemo(() => landMaskTexture(world.countries.flatMap((c) => c.polys)), [world]);
+  const borders = useMemo(() => (style.borderTint ? borderMaskTexture(world.countries.flatMap((c) => c.polys)) : null), [world, style]);
   const idleTimer = useRef<number>();
   const flyTarget = useRef<THREE.Vector3 | null>(null);
   const { camera, gl } = useThree();
@@ -155,7 +157,7 @@ function Scene({ world, style, lang, selected, onSelect, hiddenIds, still, locke
     for (const c of world.countries) {
       const disputed = isDisputedZone(c.id);
       if (style.realistic) m.set(c.id, earthSlabMaterial({ height: world.height, disputed, glow: 0.6 }));
-      else if (style.antique) m.set(c.id, antiqueSlabMaterial({ height: world.height, mask, disputed }));
+      else if (style.antique) m.set(c.id, antiqueSlabMaterial({ height: world.height, mask, disputed, borders }));
       else m.set(c.id, disputed ? hatchedMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true }));
     }
     return m;

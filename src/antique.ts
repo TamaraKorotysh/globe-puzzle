@@ -89,15 +89,20 @@ export const ANTIQUE_GLSL = /* glsl */ `
     return col * (0.55 + 0.5 * max(dot(n, L), 0.0));
   }`;
 
-interface SlabOpts { height: number; mask: THREE.Texture; disputed?: boolean }
+interface SlabOpts {
+  height: number; mask: THREE.Texture; disputed?: boolean;
+  /** Border mask (geo/borderMask): colour goes in a dense band along the outline, the middle stays pale. */
+  borders?: THREE.Texture | null;
+}
 
 /**
  * Country slab, antique look: watercolour wash of `material.color` on aged paper with the ink graticule;
  * walls are layered card with a gilt top edge. Needs the aGlobe/aPart attributes from buildSlab.
  */
-export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
+export function antiqueSlabMaterial({ height, mask, disputed, borders }: SlabOpts) {
+  const tint = !!borders;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
-  const uniforms = { uHeight: { value: height }, uMask: { value: mask }, uLightDir: shared.uLightDir };
+  const uniforms = { uHeight: { value: height }, uMask: { value: mask }, uBorder: { value: borders ?? mask }, uLightDir: shared.uLightDir };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -111,6 +116,7 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
       .replace('#include <common>', `#include <common>
         uniform float uHeight;
         uniform sampler2D uMask;
+        uniform sampler2D uBorder;
         uniform vec3 uLightDir;
         varying vec3 vGlobe; varying float vPart;
         ${EQ_GLSL}
@@ -122,10 +128,31 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
         if (isTop) {
           // Uneven watercolour wash: pigment pools in places, paper shows through in others.
           float wash = aFbm(gN * 22.0);
-          vec3 c = mix(vec3(0.93, 0.88, 0.74), diffuse, 0.6 + 0.4 * wash);
-          // Old-map shading: land darkens to deep brown towards the coast.
+          vec3 paperC = vec3(0.93, 0.88, 0.74);
           float coast = 1.0 - smoothstep(0.62, 0.97, sampleEq(uMask, eqUv(gN)).g);
-          c = mix(c, c * vec3(0.42, 0.26, 0.14), coast * 0.7);
+          ${tint ? `
+          // Hand-coloured outline: a dense band of colour along every border, a pale wash inside.
+          // The colour was laid by hand over the printed outline, so it is a little off register:
+          // the band is sampled slightly shifted, and a thin uneven sliver of paper shows along one side.
+          vec3 regN = normalize(gN + vec3(0.0016, 0.0011, -0.0013));
+          vec4 bm = sampleEq(uBorder, eqUv(regN));
+          float wob = aFbm(gN * 48.0 + 3.0) - 0.5;
+          // Brush edge: a defined, slightly ragged limit rather than a blur.
+          float bv = bm.g + wob * 0.3 + (aNoise(gN * 300.0) - 0.5) * 0.08;
+          float band = smoothstep(0.2, 0.3, bv);
+          vec3 c = mix(paperC, diffuse, 0.3 + 0.18 * wash);
+          vec3 edge = mix(paperC, diffuse * vec3(0.94, 0.9, 0.86), 0.9 + 0.1 * wash);
+          c = mix(c, edge, band);
+          // Pigment pools where the brush stopped: a darker rim on the inner edge of the band.
+          float rim = band * (1.0 - smoothstep(0.3, 0.5, bv));
+          c *= 1.0 - 0.14 * rim;
+          float gap = smoothstep(0.55, 0.9, bm.r) * smoothstep(0.5, 0.7, aNoise(gN * 420.0));
+          c = mix(c, paperC, gap * 0.6);
+          // Coasts darken less: the band already marks them.
+          c = mix(c, c * vec3(0.42, 0.26, 0.14), coast * 0.35);` : `
+          vec3 c = mix(paperC, diffuse, 0.6 + 0.4 * wash);
+          // Old-map shading: land darkens to deep brown towards the coast.
+          c = mix(c, c * vec3(0.42, 0.26, 0.14), coast * 0.7);`}
           ${disputed ? `c = vec3(0.8, 0.76, 0.66);
           c *= mix(0.7, 1.0, step(0.5, fract((vGlobe.x + vGlobe.y - vGlobe.z) * 160.0)));` : ''}
           c = agedPaper(gN, c);
@@ -151,7 +178,7 @@ export function antiqueSlabMaterial({ height, mask, disputed }: SlabOpts) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `antiqueSlab-v3-${disputed ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `antiqueSlab-v4-${disputed ? 1 : 0}-${tint ? 1 : 0}`;
   return mat;
 }
 

@@ -251,7 +251,7 @@ function Compare({ fc, lang }: { fc: FeatureCollection; lang: Lang }) {
   const cam = lonLatToXYZ(14, 47, 2.05);
   return (
     <div className="compare">
-      {Object.values(STYLES).map((s) => (
+      {Object.values(STYLES).filter((s) => s.id.startsWith(new URLSearchParams(location.search).get('compare') ?? '')).map((s) => (
         <div key={s.id} className="compare-cell">
           <Globe world={buildWorld(fc, s.height)} style={s} lang={lang} selected={null} onSelect={() => {}} cameraPos={cam} still />
           <div className="compare-name">{s.name[lang]}</div>
