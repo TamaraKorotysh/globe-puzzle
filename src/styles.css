@@ -370,3 +370,20 @@ body { background: var(--bg); touch-action: none; -webkit-user-select: none; use
   font-size: 20px; font-weight: 700; text-shadow: 0 1px 6px #000; pointer-events: none;
 }
 
+
+/* Write to the author */
+.contact-btn { padding: 7px 12px; font-size: 15px; }
+@media (max-width: 600px) { .contact-btn .contact-label { display: none; } .contact-btn { padding: 7px 10px; font-size: 16px; min-width: 40px; } }
+.contact form { display: flex; flex-direction: column; gap: 10px; }
+.contact label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; color: var(--ink-soft); }
+.contact input, .contact textarea {
+  font: inherit; font-size: 16px; color: var(--ink); padding: 8px 10px; border: 0; border-radius: 4px; resize: vertical;
+  background: rgba(255, 252, 240, 0.7); box-shadow: inset 0 1px 3px rgba(80, 50, 10, 0.25), 0 0 0 1px rgba(122, 88, 44, 0.45);
+}
+.contact input:focus, .contact textarea:focus { outline: none; box-shadow: inset 0 1px 3px rgba(80, 50, 10, 0.25), 0 0 0 2px var(--brass-edge); }
+.contact .menu-note { min-height: 0; margin-bottom: 4px; }
+.contact .menu-start { margin-top: 4px; }
+.contact-honey { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.contact-error { margin: 0; color: var(--seal); font-size: 14px; }
+.contact-error a { color: inherit; }
+.contact-done { text-align: center; font-size: 17px; margin: 6px 0 16px; }

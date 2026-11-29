@@ -48,5 +48,16 @@
   "factsTitle": "Из атласа",
   "decorTitle": "Глобус-пазл",
   "decorSubtitle": "Новейший и точнейший земной глобус",
-  "decorYear": "MDCCCXXVI"
+  "decorYear": "MDCCCXXVI",
+  "contact": "Написать автору",
+  "contactTitle": "Написать автору",
+  "contactBlurb": "Нашли ошибку, есть идея или просто хотите сказать спасибо? Письмо придёт автору на почту.",
+  "contactName": "Имя",
+  "contactEmail": "Почта для ответа (необязательно)",
+  "contactMessage": "Сообщение",
+  "contactSend": "Отправить",
+  "contactSending": "Отправляю…",
+  "contactSent": "Спасибо! Письмо отправлено.",
+  "contactError": "Не получилось отправить. Напишите напрямую:",
+  "contactSubject": "письмо с сайта"
 }
