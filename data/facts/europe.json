@@ -158,7 +158,7 @@
  "RUS": {
   "en": [
    "Russia is the largest country in the world and spans eleven time zones.",
-   "Lake Baikal in Siberia is the deepest lake on Earth and holds about a fifth of the world's unfrozen fresh water.",
+   "Lake Baikal in Siberia is the deepest lake on Earth and holds about a fifth of the world's unfrozen surface fresh water.",
    "The Trans-Siberian Railway, about 9,300 kilometres long, is the longest railway line in the world."
   ],
   "ru": [
@@ -193,12 +193,12 @@
  },
  "POL": {
   "en": [
-   "Poland's Wieliczka Salt Mine has been in operation since the Middle Ages and contains underground chapels carved from salt.",
+   "Poland's Wieliczka Salt Mine was worked from the 13th century until 1996 and contains underground chapels carved from salt.",
    "The Białowieża Forest is home to Europe's largest land mammal, the European bison.",
    "Marie Curie, born in Warsaw, is the only person to win Nobel Prizes in two different sciences."
   ],
   "ru": [
-   "Соляная шахта Величка работает со Средних веков и хранит подземные часовни, вырезанные из соли.",
+   "Соль в шахте Величка добывали с XIII века до 1996 года, а под землёй там есть часовни, вырезанные из соли.",
    "В Беловежской пуще живёт самое крупное наземное млекопитающее Европы — зубр.",
    "Мария Склодовская-Кюри, родившаяся в Варшаве, — единственный человек, получивший Нобелевские премии в двух разных науках."
   ]
@@ -241,12 +241,12 @@
  },
  "MDA": {
   "en": [
-   "Moldova has a huge underground wine cellar at Mileștii Mici, with hundreds of kilometres of tunnels filled with wine.",
+   "Moldova has a huge underground wine cellar at Mileștii Mici, with about 200 kilometres of tunnels filled with wine.",
    "Wine is a major part of Moldovan culture, and the country celebrates a National Wine Day every year.",
    "The Moldovan leu is named after the word for lion, and the country lies between Romania and Ukraine."
   ],
   "ru": [
-   "В Милештий Мичь в Молдове есть огромный подземный винный погреб с сотнями километров галерей, заполненных вином.",
+   "В Милештий Мичь в Молдове есть огромный подземный винный погреб почти с 200 километрами галерей, заполненных вином.",
    "Вино — важная часть молдавской культуры, и каждый год в стране отмечают Национальный день вина.",
    "Молдова расположена между Румынией и Украиной, а её денежная единица лей названа в честь льва."
   ]
@@ -258,7 +258,7 @@
    "Monaco has no airport, and the nearest major one is in Nice, France."
   ],
   "ru": [
-   "Монако — вторая по малости страна мира и самая густонаселённая.",
+   "Монако — второе самое маленькое государство мира и самое густонаселённое.",
    "Гран-при Монако проходит прямо по городским улицам и считается одной из самых известных гонок «Формулы-1».",
    "В Монако нет аэропорта, ближайший крупный находится в Ницце во Франции."
   ]
@@ -277,12 +277,12 @@
  },
  "MKD": {
   "en": [
-   "Lake Ohrid, shared with Albania, is one of the oldest and deepest lakes in Europe, estimated to be millions of years old.",
+   "Lake Ohrid, shared with Albania, is one of the oldest lakes in Europe, estimated to be more than a million years old.",
    "Mother Teresa was born in Skopje in 1910.",
    "North Macedonia changed its name from Macedonia in 2019 after an agreement with Greece."
   ],
   "ru": [
-   "Охридское озеро, которое страна делит с Албанией, — одно из древнейших и глубочайших озёр Европы, его возраст оценивают в миллионы лет.",
+   "Охридское озеро, которое страна делит с Албанией, — одно из древнейших озёр Европы, его возраст оценивают более чем в миллион лет.",
    "Мать Тереза родилась в Скопье в 1910 году.",
    "Северная Македония получила нынешнее название в 2019 году по соглашению с Грецией."
   ]
@@ -338,12 +338,12 @@
  "KOS": {
   "en": [
    "Kosovo declared independence from Serbia in 2008 and is among the youngest countries in Europe.",
-   "It has one of the youngest populations in Europe, with a median age around 30.",
+   "It has one of the youngest populations in Europe, with an average age of about 35.",
    "The Newborn monument in Pristina is repainted each year on the anniversary of independence."
   ],
   "ru": [
    "Косово провозгласило независимость от Сербии в 2008 году и входит в число самых молодых государств Европы.",
-   "Население Косова — одно из самых молодых в Европе, средний возраст около 30 лет.",
+   "Население Косова — одно из самых молодых в Европе, средний возраст около 35 лет.",
    "Памятник «Новорождённый» в Приштине каждый год перекрашивают в годовщину независимости."
   ]
  },
@@ -409,24 +409,24 @@
  },
  "DEU": {
   "en": [
-   "Germany shares borders with nine neighbouring countries, more than any other European country except Russia.",
+   "Germany shares borders with nine neighbouring countries, from Denmark in the north to Switzerland and Austria in the south.",
    "The Autobahn has sections with no general speed limit.",
    "Germany has over 1,500 varieties of sausage and about 3,000 types of bread, according to local estimates."
   ],
   "ru": [
-   "Германия граничит с девятью странами — больше, чем любое другое европейское государство, кроме России.",
+   "Германия граничит с девятью странами — от Дании на севере до Швейцарии и Австрии на юге.",
    "На некоторых участках автобанов нет общего ограничения скорости.",
    "В Германии, по местным оценкам, более 1500 видов колбас и около 3000 видов хлеба."
   ]
  },
  "FRA": {
   "en": [
-   "France is the most visited country in the world, welcoming around 90 million international tourists in a typical year.",
+   "France is the most visited country in the world, welcoming about 100 million international tourists a year.",
    "The Eiffel Tower was built for the 1889 World's Fair and was originally meant to be temporary.",
    "France has 12 time zones when its overseas territories are included, the most of any country."
   ],
   "ru": [
-   "Франция — самая посещаемая страна мира, в обычный год её посещают около 90 миллионов иностранных туристов.",
+   "Франция — самая посещаемая страна мира, ежегодно её посещают около 100 миллионов иностранных туристов.",
    "Эйфелеву башню построили к Всемирной выставке 1889 года, и поначалу она задумывалась как временная.",
    "Если считать заморские территории, во Франции 12 часовых поясов — больше, чем в любой другой стране."
   ]
@@ -446,12 +446,12 @@
  "FIN": {
   "en": [
    "Finland has around 188,000 lakes and is often called the Land of a Thousand Lakes.",
-   "Finland has more saunas than cars, about one for every two people.",
+   "Finland has about three million saunas, roughly one for every two people, and its sauna culture is on the UNESCO heritage list.",
    "Finnish schoolchildren start formal school at age seven, and the country is known for its strong education system."
   ],
   "ru": [
    "В Финляндии около 188 тысяч озёр, и её часто зовут страной тысячи озёр.",
-   "Саун в Финляндии больше, чем автомобилей, — примерно одна на двух человек.",
+   "В Финляндии около трёх миллионов саун — примерно одна на двух человек, а финская сауна внесена в список наследия ЮНЕСКО.",
    "Финские дети начинают школу в семь лет, а система образования страны считается одной из сильнейших."
   ]
  },
@@ -488,7 +488,7 @@
   "ru": [
    "Датский флаг Даннеброг считается старейшим из непрерывно используемых государственных флагов мира.",
    "Конструктор LEGO придумали в Дании, а компания находится в Биллунде.",
-   "В Дании любая точка находится не дальше чем в 50 километрах от моря."
+   "В Дании любая точка находится не дальше чем примерно в 50 километрах от моря."
   ]
  },
  "CZE": {
@@ -589,12 +589,12 @@
  },
  "ALB": {
   "en": [
-   "Albania has thousands of small concrete bunkers built in the Cold War era by its leader Enver Hoxha.",
+   "Albania has about 170,000 small concrete bunkers built in the Cold War era by its leader Enver Hoxha.",
    "The Albanian language forms its own branch within the Indo-European family.",
    "Albania has a coastline on both the Adriatic and Ionian seas."
   ],
   "ru": [
-   "В Албании тысячи небольших бетонных бункеров, построенных в годы холодной войны по указанию Энвера Ходжи.",
+   "В Албании около 170 тысяч небольших бетонных бункеров, построенных в годы холодной войны по указанию Энвера Ходжи.",
    "Албанский язык образует отдельную ветвь индоевропейской семьи.",
    "У Албании есть побережья сразу двух морей — Адриатического и Ионического."
   ]
