@@ -219,10 +219,13 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   );
 
   // Random tray slot per piece. Pieces past the tray's capacity wait their turn.
-  /** Any puzzle on a phone in portrait: all pieces in one scrolling strip on the left, no piles or trays. */
+  /**
+   * All pieces in one scrolling strip on the left, no piles or trays: every continent puzzle, and
+   * the whole world on a phone in portrait (on a desktop the world keeps its heaps on the desk).
+   */
   const stripMode = useMemo(
-    () => typeof window !== 'undefined' && window.innerWidth < window.innerHeight,
-    [],
+    () => !worldMode || (typeof window !== 'undefined' && window.innerWidth < window.innerHeight),
+    [worldMode],
   );
   const trayCap = pieces.length;
   const runtimes = useMemo(() => {
@@ -375,13 +378,14 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     }
     // In the strip a vertical swipe scrolls and a pull to the right picks the piece up: wait to see which.
     const g = swipe.current;
-    if (g && g.pointerId === e.pointerId && rt.mode === 'park') { g.piece = id; return; }
+    if (g && g.pointerId === e.pointerId && rt.mode === 'park' && e.pointerType !== 'mouse') { g.piece = id; return; }
     beginDrag(id, e.pointerId, e.nativeEvent.clientX, e.nativeEvent.clientY, e.pointerType !== 'mouse');
   };
   const beginDrag = (id: string, pointerId: number, x: number, y: number, touch: boolean) => {
     const rt = runtimes.get(id);
     if (!rt?.body) return;
     if (controls) controls.enabled = false;
+    swipe.current = null;
     drag.current = { id, pointerId, x, y, touch };
     picked.current = id;
     rt.mode = 'drag';
@@ -480,11 +484,26 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       if (!g.scrolling || performance.now() - g.t > 120) stripVel.current = 0;
       if (!drag.current && controls) controls.enabled = true;
     };
+    // Mouse wheel over the strip scrolls it instead of zooming the globe. Window capture runs
+    // before the globe controls' own listener on the canvas.
+    const wheel = (e: WheelEvent) => {
+      if (drag.current || e.target !== el) return;
+      const rect = el.getBoundingClientRect();
+      if (!inStrip(e.clientX, e.clientY)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rowPx = stripRect(rect.width / rect.height).s * rect.height / 2;
+      const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * rect.height : e.deltaY;
+      strip.scroll += px / rowPx;
+      stripVel.current = 0;
+    };
+    window.addEventListener('wheel', wheel, { capture: true, passive: false });
     el.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     return () => {
+      window.removeEventListener('wheel', wheel, { capture: true });
       el.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -512,7 +531,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     // Everything has landed: deal the whole heap into the strip.
     if (worldMode && !bursting && openRef.current < 0 && n > 0) openBatch(0);
     const r = stripRect(aspect);
-    const maxScroll = Math.max(0, n - (r.y1 - r.y0) / r.s + 0.15);
+    const maxScroll = Math.max(0, Math.ceil(n / r.cols) - (r.y1 - r.y0) / r.s + 0.15);
     if (!swipe.current?.scrolling) {
       strip.scroll += stripVel.current * dt;
       stripVel.current *= Math.pow(0.04, dt);
@@ -543,7 +562,8 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       let rt = picked.current ? runtimes.get(picked.current) : undefined;
       if (!inTray(rt)) {
         // In the phone strip: the row nearest the top of what is scrolled into view.
-        const key = (r: Runtime) => (stripMode ? Math.abs(r.batchSlot - strip.scroll) : r.slot);
+        const cols = stripRect(size.width / size.height).cols;
+        const key = (r: Runtime) => (stripMode ? Math.abs(Math.floor(r.batchSlot / cols) - strip.scroll) * 4 + (r.batchSlot % cols) : r.slot);
         rt = [...runtimes.values()].filter((r) => inTray(r)).sort((a, b) => key(a) - key(b))[0];
         picked.current = rt?.piece.id ?? null;
       }
@@ -593,7 +613,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     if (tw) {
       tw.t = Math.min(1, tw.t + dt / 1.4);
       const k = tw.t * tw.t * (3 - 2 * tw.t);
-      const dist = THREE.MathUtils.lerp(tw.from.length(), worldMode ? (stripMode ? STRIP_DIST : WORLD_DIST) : puzzleCameraDistance(aspect, frame.w, frame.h, stripMode), k);
+      const dist = THREE.MathUtils.lerp(tw.from.length(), worldMode ? (stripMode ? STRIP_DIST : WORLD_DIST) : puzzleCameraDistance(aspect, frame.w, frame.h, stripMode ? (aspect - stripRect(aspect).x1) / (2 * aspect) : 0), k);
       _v.copy(tw.from).normalize().lerp(worldMode ? (stripMode ? STRIP_AIM : WORLD_AIM) : frame.aim, k).normalize().multiplyScalar(dist);
       camera.position.copy(_v);
       camera.lookAt(0, 0, 0);
@@ -642,7 +662,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       const parkScale = Math.min(3 * chosen, (slotR * 0.95 * chosen) / piece.radius);
       // Tilted and slowly rocking in the tray, so the crystal walls show and catch the light.
       // Phones tilt less: at that size a steep tilt shows mostly the edge, not the map.
-      _tilt.setFromEuler(_eul.set((aspect < 1 ? 0.28 : 0.5) + 0.12 * Math.sin(now * 0.9 + rt.slot), 0.25 * Math.sin(now * 0.6 + rt.slot * 1.7), 0));
+      _tilt.setFromEuler(_eul.set((aspect < 1 || stripMode ? 0.28 : 0.5) + 0.12 * Math.sin(now * 0.9 + rt.slot), 0.25 * Math.sin(now * 0.6 + rt.slot * 1.7), 0));
       // Same turn as the piece's place on the globe as seen now (the globe leans), plus the rocking tilt in screen space.
       _hq.setFromUnitVectors(_hv.copy(piece.home).normalize(), _cv.copy(camera.position).normalize());
       _cq.copy(camera.quaternion).multiply(_tilt).multiply(_q.copy(camera.quaternion).invert());

@@ -98,22 +98,30 @@ function stackPlace(batchIndex: number, slot: number, totalBatches: number, _wid
 }
 
 /**
- * Phones in portrait: one tall strip along the left edge instead of trays above and below.
- * Every piece of the world sits in it at once, one per row, and the strip scrolls with a swipe.
+ * One tall strip along the left edge instead of trays: phones in portrait (one column; the whole
+ * world too) and continent puzzles on a desktop (two columns of big cells). Every piece sits in
+ * it at once and the strip scrolls with a swipe, a mouse drag or the wheel.
  * `scroll` is in rows; `side` is how far the picture is shifted right (view half-heights), so a
  * slot placed in camera space has to be moved back by it to land on the strip.
  */
 export const strip = { on: false, scroll: 0, side: 0 };
 /** Strip rectangle in screen half-heights (x across, y up), clear of the title bar and counter. */
 export function stripRect(aspect: number) {
-  const x0 = -aspect * 0.97;
-  const w = aspect * 0.56;
-  return { x0, x1: x0 + w, y0: -0.97, y1: 0.56, s: w };
+  if (aspect < 1) {
+    const x0 = -aspect * 0.97;
+    const w = aspect * 0.56;
+    return { x0, x1: x0 + w, y0: -0.97, y1: 0.56, s: w, cols: 1 };
+  }
+  // Desktop: two columns, cells about a sixth of the screen height. Clear of the title above.
+  const s = 0.34;
+  const x0 = -aspect + 0.05;
+  return { x0, x1: x0 + 2 * s, y0: -0.95, y1: 0.8, s, cols: 2 };
 }
-/** Screen position (half-heights) of row k of the strip after scrolling. */
+/** Screen position (half-heights) of cell k of the strip after scrolling (rows fill left to right). */
 export function stripSlot(k: number, aspect: number) {
   const r = stripRect(aspect);
-  return { x: (r.x0 + r.x1) / 2, y: r.y1 - r.s / 2 - (k - strip.scroll) * r.s, r: r.s * 0.47, rect: r };
+  const col = k % r.cols, row = Math.floor(k / r.cols);
+  return { x: r.x0 + (col + 0.5) * r.s, y: r.y1 - r.s / 2 - (row - strip.scroll) * r.s, r: r.s * 0.47, rect: r };
 }
 /** 1 inside the strip, fading to 0 as a row's centre leaves through the top or bottom edge. */
 export function stripVisibility(k: number, aspect: number) {
