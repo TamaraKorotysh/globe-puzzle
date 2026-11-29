@@ -37,7 +37,13 @@ interface Props {
   onBatch?: (index: number, total: number) => void;
 }
 
-type Mode = 'fly' | 'park' | 'drag' | 'snap' | 'done' | 'burst' | 'pile' | 'deal';
+type Mode = 'fly' | 'park' | 'drag' | 'snap' | 'done' | 'burst' | 'pile' | 'deal' | 'wait';
+
+/**
+ * Phones in portrait: the tray holds only this many pieces at a time, so each one is big enough
+ * to see. The rest wait hidden and pop out of the globe one by one as places free up.
+ */
+const PHONE_TRAY = 16;
 
 interface Runtime {
   piece: Piece;
@@ -206,12 +212,17 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     [style],
   );
 
-  // Random tray slot per piece.
+  // Random tray slot per piece. Pieces past the tray's capacity wait their turn.
+  const trayCap = useMemo(() => {
+    const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
+    return worldMode || !portrait ? pieces.length : Math.min(pieces.length, PHONE_TRAY);
+  }, [pieces, worldMode]);
   const runtimes = useMemo(() => {
     const order = pieces.map((_, i) => i).sort(() => Math.random() - 0.5);
     const now = performance.now() / 1000;
     const map = new Map<string, Runtime>(pieces.map((p, i) => [p.id, {
-      piece: p, body: null, collider: null, mesh: null, slot: order[i], mode: worldMode ? 'burst' : 'fly', t0: now,
+      piece: p, body: null, collider: null, mesh: null, slot: order[i],
+      mode: worldMode ? 'burst' : order[i] >= trayCap ? 'wait' : 'fly', t0: now,
       homeInv: homeFrameInverse(p.home), ballR: 0.05, near: false, twist: 0, showSlot: false, scale: 1, snapTime: 0.22,
       delay: 0, yaw: 0, kick: _zeroKick, batchSlot: 0, pileIndex: i, opening: false,
     }]));
@@ -244,7 +255,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
       (map as unknown as { order: string[]; batch: number }).batch = batch;
     }
     return map;
-  }, [pieces, difficulty, worldMode]);
+  }, [pieces, difficulty, worldMode, trayCap]);
 
   const initialVel = useMemo(() => {
     const toCam = camera.position.clone().normalize();
@@ -307,6 +318,22 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   const camTween = useRef<{ from: THREE.Vector3; t: number } | null>(null);
   useEffect(() => { camTween.current = { from: camera.position.clone(), t: 0 }; }, [camera]);
 
+  /** A tray place freed up: the next waiting piece pops out of the globe and flies into it. */
+  const releaseNext = (slot: number) => {
+    let next: Runtime | null = null;
+    for (const r of runtimes.values()) if (r.mode === 'wait' && (!next || r.slot < next.slot)) next = r;
+    if (!next?.body || !next.mesh) return;
+    const toCam = camera.position.clone().normalize();
+    const v = next.piece.home.clone().normalize().multiplyScalar(0.8).addScaledVector(toCam, 0.6);
+    next.slot = slot;
+    next.mode = 'fly';
+    next.t0 = performance.now() / 1000;
+    next.mesh.visible = true;
+    next.body.setTranslation(next.piece.home, true);
+    next.body.setLinvel(v, true);
+    next.body.setAngvel({ x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 }, true);
+  };
+
   const drag = useRef<{ id: string; pointerId: number; x: number; y: number; touch: boolean } | null>(null);
   const slotRefs = useRef(new Map<string, THREE.Mesh>());
 
@@ -325,6 +352,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   }, [hint, runtimes]);
 
   const startDrag = (id: string) => (e: ThreeEvent<PointerEvent>) => {
+    if (runtimes.get(id)?.mode === 'wait') return; // hidden, let the click through
     pieceHit.current = true;
     e.stopPropagation();
     const rt = runtimes.get(id);
@@ -435,7 +463,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     const camDist = camera.position.length();
     const depth = Math.max(0.15, (camDist - 1) * TRAY_DEPTH);
     const hh = depth * HALF_FOV_TAN;
-    const layout = trayLayout(aspect, pieces.length);
+    const layout = trayLayout(aspect, trayCap);
     _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
     _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
     _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -459,9 +487,16 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
     for (const rt of runtimes.values()) {
       const { body, mesh, piece } = rt;
       if (!body || !mesh || rt.mode === 'done') continue;
+      if (rt.mode === 'wait') {
+        if (mesh.visible) mesh.visible = false;
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        continue;
+      }
       const parkScale = Math.min(3, (slotR * 0.95) / piece.radius);
       // Tilted and slowly rocking in the tray, so the crystal walls show and catch the light.
-      _tilt.setFromEuler(_eul.set(0.5 + 0.12 * Math.sin(now * 0.9 + rt.slot), 0.25 * Math.sin(now * 0.6 + rt.slot * 1.7), 0));
+      // Phones tilt less: at that size a steep tilt shows mostly the edge, not the map.
+      _tilt.setFromEuler(_eul.set((aspect < 1 ? 0.28 : 0.5) + 0.12 * Math.sin(now * 0.9 + rt.slot), 0.25 * Math.sin(now * 0.6 + rt.slot * 1.7), 0));
       // Same turn as the piece's place on the globe as seen now (the globe leans), plus the rocking tilt in screen space.
       _hq.setFromUnitVectors(_hv.copy(piece.home).normalize(), _cv.copy(camera.position).normalize());
       _cq.copy(camera.quaternion).multiply(_tilt).multiply(_q.copy(camera.quaternion).invert());
@@ -571,6 +606,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
           body.setNextKinematicTranslation(piece.home);
           body.setNextKinematicRotation(new THREE.Quaternion());
           rt.mode = 'done'; // stop updating; the component unmounts
+          if (trayCap < pieces.length) releaseNext(rt.slot);
           sfx.snap();
           setPlaced((s) => new Set(s).add(piece.id));
           onPlaced(piece.id);
@@ -631,9 +667,9 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
   const aspect = size.width / size.height;
   const trayGeometry = useMemo(() => {
     const m = 0.04;
-    const shapes = trayLayout(aspect, pieces.length).bands.map((b) => roundedRect(b.x0 - m, b.y0 - m, b.x1 + m, b.y1 + m, 0.06));
+    const shapes = trayLayout(aspect, trayCap).bands.map((b) => roundedRect(b.x0 - m, b.y0 - m, b.x1 + m, b.y1 + m, 0.06));
     return new THREE.ShapeGeometry(shapes, 6);
-  }, [aspect, pieces.length]);
+  }, [aspect, trayCap]);
   const trayMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: style.antique ? '#1e140c' : '#0a1226', transparent: true, opacity: 0.62, depthWrite: false }), [style]);
   const tray = useRef<THREE.Mesh>(null);
   useFrame(() => {
@@ -731,6 +767,7 @@ export default function Puzzle({ world, style, region, difficulty, onInit, onPla
               <BallCollider ref={(c) => { rt.collider = c; }} args={[0.05]} collisionGroups={NO_HIT} />
               <mesh
                 ref={(m) => { rt.mesh = m; }}
+                visible={rt.mode !== 'wait'}
                 geometry={p.geometry}
                 material={materials.get(p.id)}
                 onPointerDown={startDrag(p.id)}
